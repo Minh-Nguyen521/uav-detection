@@ -1,0 +1,80 @@
+{
+  "checkpoint": "training/models/public/dronefreak_visdrone_yolov9e.pt",
+  "split_dir": "/Users/minh/Code/Project/NienLuan/ChuyenNganh/training/data/VisDrone2019-DET-test-dev",
+  "images": 1610,
+  "input_size": 640,
+  "tiles": [
+    512
+  ],
+  "overlap": 0.2,
+  "score_thresh": 0.05,
+  "detector_family": "ultralytics",
+  "max_det": 300,
+  "device": "mps",
+  "density_net": {
+    "arch": "shufflenet",
+    "objective": "density",
+    "gflops": 0.2531328,
+    "params_m": 0.053378,
+    "checkpoint": "training/models/shufflenet_in512_seed42/density_shufflenet_density_in512_seed42_y9e_best.pth"
+  },
+  "rows": [
+    {
+      "policy": "DATnet-lean",
+      "AP": 0.0,
+      "AP50": 0.0,
+      "AP_vt": 0.0,
+      "AP_t": 0.0,
+      "AP_s": 0.0,
+      "AP_m": 0.0,
+      "tiles/img": 0.0,
+      "MPx_in/img": 0.028561,
+      "GFLOPs/img": 0.2541929,
+      "ms/img": 14.720952217083898,
+      "coarse_share": 1.0,
+      "recall@0.1FPPI": 0.0,
+      "recall@0.5FPPI": 0.0,
+      "recall@1.0FPPI": 0.0,
+      "recall@IoU50": 0.0
+    },
+    {
+      "policy": "DATnet-balanced",
+      "AP": 0.0,
+      "AP50": 0.0,
+      "AP_vt": 0.0,
+      "AP_t": 0.0,
+      "AP_s": 0.0,
+      "AP_m": 0.0,
+      "tiles/img": 0.0,
+      "MPx_in/img": 0.028561,
+      "GFLOPs/img": 0.2541929,
+      "ms/img": 12.836739148290954,
+      "coarse_share": 1.0,
+      "recall@0.1FPPI": 0.0,
+      "recall@0.5FPPI": 0.0,
+      "recall@1.0FPPI": 0.0,
+      "recall@IoU50": 0.0
+    },
+    {
+      "policy": "DATnet-safe",
+      "AP": 0.0,
+      "AP50": 0.0,
+      "AP_vt": 0.0,
+      "AP_t": 0.0,
+      "AP_s": 0.0,
+      "AP_m": 0.0,
+      "tiles/img": 0.0,
+      "MPx_in/img": 0.028561,
+      "GFLOPs/img": 0.2541929,
+      "ms/img": 12.361274581920986,
+      "coarse_share": 1.0,
+      "recall@0.1FPPI": 0.0,
+      "recall@0.5FPPI": 0.0,
+      "recall@1.0FPPI": 0.0,
+      "recall@IoU50": 0.0
+    }
+  ],
+  "git_sha": "acd55fcfd572ebc03bb4aa4e23ac0572b5f1d357",
+  "git_dirty": true,
+  "python": "3.13.1"
+}

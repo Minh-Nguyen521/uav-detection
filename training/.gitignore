@@ -1,0 +1,24 @@
+# Dữ liệu và kết quả sinh ra khi chạy: không đưa vào git
+data/*
+!data/.gitkeep
+
+checkpoints/*
+!checkpoints/.gitkeep
+
+logs/*
+!logs/.gitkeep
+
+results/*
+!results/.gitkeep
+!results/*.json
+!results/*.csv
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+
+.DS_Store
+
+scripts/__pycache__/

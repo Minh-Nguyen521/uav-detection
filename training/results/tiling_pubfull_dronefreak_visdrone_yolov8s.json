@@ -1,0 +1,58 @@
+{
+  "checkpoint": "training/models/public/dronefreak_visdrone_yolov8s.pt",
+  "split_dir": "/Users/minh/Code/Project/NienLuan/ChuyenNganh/training/data/VisDrone2019-DET-test-dev",
+  "images": 1610,
+  "input_size": 640,
+  "tiles": [
+    512
+  ],
+  "overlap": 0.2,
+  "score_thresh": 0.05,
+  "detector_family": "ultralytics",
+  "max_det": 300,
+  "device": "mps",
+  "density_net": null,
+  "rows": [
+    {
+      "policy": "full_frame",
+      "AP": 0.1361726570150779,
+      "AP50": 0.23547561355502866,
+      "AP_vt": 0.0016409332177457375,
+      "AP_t": 0.02150694981723667,
+      "AP_s": 0.07673912839357781,
+      "AP_m": 0.20308073623020725,
+      "tiles/img": 1.0,
+      "MPx_in/img": 0.4096,
+      "GFLOPs/img": 3.6454400000000002,
+      "ms/img": 44.619119018446426,
+      "coarse_share": 0.0,
+      "recall@0.1FPPI": 0.14988948363558893,
+      "recall@0.5FPPI": 0.25832867300471357,
+      "recall@1.0FPPI": 0.3077547868232537,
+      "recall@IoU50": 0.4455673617213922,
+      "rel_cost": 0.09585044948502709
+    },
+    {
+      "policy": "uniform-512",
+      "AP": 0.24289769433556882,
+      "AP50": 0.4133907058444236,
+      "AP_vt": 0.035569528737289975,
+      "AP_t": 0.1191241534795671,
+      "AP_s": 0.2075054894109732,
+      "AP_m": 0.3383991199261149,
+      "tiles/img": 10.432919254658385,
+      "MPx_in/img": 4.273323726708074,
+      "GFLOPs/img": 38.03258116770186,
+      "ms/img": 621.8617891278176,
+      "coarse_share": 0.0,
+      "recall@0.1FPPI": 0.08870602647066655,
+      "recall@0.5FPPI": 0.2428164363132806,
+      "recall@1.0FPPI": 0.3285398524673111,
+      "recall@IoU50": 0.7090490266570797,
+      "rel_cost": 1.0
+    }
+  ],
+  "git_sha": "acd55fcfd572ebc03bb4aa4e23ac0572b5f1d357",
+  "git_dirty": true,
+  "python": "3.14.7"
+}

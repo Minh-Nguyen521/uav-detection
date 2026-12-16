@@ -1,0 +1,153 @@
+{
+  "tile_px": 512,
+  "overlap": 0.2,
+  "splits": {
+    "train": {
+      "split_dir": "/Users/minh/Code/Project/NienLuan/ChuyenNganh/training/data/VisDrone2019-DET-train",
+      "images": 6471,
+      "objects": 343204,
+      "ignored_regions": 10345,
+      "objects_per_image": {
+        "mean": 53.037243084530985,
+        "median": 42.0,
+        "max": 902
+      },
+      "object_size_px": {
+        "mean": 36.44473660895031,
+        "median": 26.076809620810597,
+        "p10": 10.0,
+        "p90": 75.31932023060219
+      },
+      "size_bins": {
+        "very_tiny": 18287,
+        "tiny": 70916,
+        "small": 118316,
+        "medium": 87792,
+        "large": 47888
+      },
+      "size_bins_pct": {
+        "very_tiny": 5.328317851773289,
+        "tiny": 20.66292933648792,
+        "small": 34.47395717998625,
+        "medium": 25.580121443806018,
+        "large": 13.953217328469366
+      },
+      "class_counts": {
+        "pedestrian": 79337,
+        "people": 27059,
+        "bicycle": 10480,
+        "car": 144866,
+        "van": 24956,
+        "truck": 12875,
+        "tricycle": 4812,
+        "awning-tricycle": 3246,
+        "bus": 5926,
+        "motor": 29647
+      },
+      "image_dims": [
+        {
+          "w": 1400,
+          "h": 1050,
+          "n": 2498
+        },
+        {
+          "w": 1400,
+          "h": 788,
+          "n": 1299
+        },
+        {
+          "w": 2000,
+          "h": 1500,
+          "n": 772
+        },
+        {
+          "w": 1360,
+          "h": 765,
+          "n": 743
+        },
+        {
+          "w": 1916,
+          "h": 1078,
+          "n": 537
+        }
+      ],
+      "uniform_grid": {
+        "tile_px": 512,
+        "overlap": 0.2,
+        "tiles_total": 76773,
+        "tiles_with_objects": 60046,
+        "empty_tile_fraction": 0.2178760762247144
+      }
+    },
+    "val": {
+      "split_dir": "/Users/minh/Code/Project/NienLuan/ChuyenNganh/training/data/VisDrone2019-DET-val",
+      "images": 548,
+      "objects": 38759,
+      "ignored_regions": 1410,
+      "objects_per_image": {
+        "mean": 70.72810218978103,
+        "median": 65.0,
+        "max": 317
+      },
+      "object_size_px": {
+        "mean": 29.846693116393176,
+        "median": 22.80350850198276,
+        "p10": 9.486832980505138,
+        "p90": 58.378078077305695
+      },
+      "size_bins": {
+        "very_tiny": 2342,
+        "tiny": 9608,
+        "small": 14625,
+        "medium": 9006,
+        "large": 3178
+      },
+      "size_bins_pct": {
+        "very_tiny": 6.042467555922496,
+        "tiny": 24.789081245646173,
+        "small": 37.733171650455375,
+        "medium": 23.23589359890606,
+        "large": 8.199385949069894
+      },
+      "class_counts": {
+        "pedestrian": 8844,
+        "people": 5125,
+        "bicycle": 1287,
+        "car": 14064,
+        "van": 1975,
+        "truck": 750,
+        "tricycle": 1045,
+        "awning-tricycle": 532,
+        "bus": 251,
+        "motor": 4886
+      },
+      "image_dims": [
+        {
+          "w": 1360,
+          "h": 765,
+          "n": 408
+        },
+        {
+          "w": 960,
+          "h": 540,
+          "n": 121
+        },
+        {
+          "w": 1920,
+          "h": 1080,
+          "n": 19
+        }
+      ],
+      "uniform_grid": {
+        "tile_px": 512,
+        "overlap": 0.2,
+        "tiles_total": 4275,
+        "tiles_with_objects": 3991,
+        "empty_tile_fraction": 0.06643274853801173
+      }
+    }
+  },
+  "git_sha": "acd55fcfd572ebc03bb4aa4e23ac0572b5f1d357",
+  "git_dirty": true,
+  "python": "3.14.7"
+}

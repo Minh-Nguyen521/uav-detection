@@ -1,0 +1,51 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# ===== Data (6.8 GB — too large for git) =====
+training/data/
+*.pth
+*.pt
+*.onnx
+*.mlpackage/
+*.mlmodel
+
+# ===== macOS junk =====
+.DS_Store
+__MACOSX/
+
+# ===== Build artifacts =====
+*.aux
+*.bbl
+*.blg
+*.lof
+*.log
+*.lot
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latman
+*.xdv
+*.bcf
+*.run.xml
+
+# ===== Large outputs =====
+training/results/*.png
+training/results/sanity_*.png
+*.rar
+
+# ===== Temp =====
+/tmp/
+*.tmp
+
+# ===== Large binaries not needed in git =====
+CT501H_B2306674_NguyễnNhựtMinh*.pdf
+*.rar
+training/models/**/*eval*.json
+
+# compiled thesis PDF (regenerate with make)
+main.pdf

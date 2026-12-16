@@ -1,0 +1,40 @@
+{
+  "checkpoint": "training/models/public/dronefreak_visdrone_yolov9e.pt",
+  "split_dir": "/Users/minh/Code/Project/NienLuan/ChuyenNganh/training/data/VisDrone2019-DET-test-dev",
+  "images": 1610,
+  "input_size": 640,
+  "tiles": [
+    512,
+    256
+  ],
+  "overlap": 0.2,
+  "score_thresh": 0.05,
+  "detector_family": "ultralytics",
+  "max_det": 300,
+  "device": "mps",
+  "density_net": null,
+  "rows": [
+    {
+      "policy": "uniform-256",
+      "AP": 0.19855275157349014,
+      "AP50": 0.34009308208868394,
+      "AP_vt": 0.02764929752884947,
+      "AP_t": 0.07761348079669701,
+      "AP_s": 0.16097081439594374,
+      "AP_m": 0.27996013974341255,
+      "tiles/img": 33.51242236024845,
+      "MPx_in/img": 13.726688198757763,
+      "GFLOPs/img": 122.16752496894411,
+      "ms/img": 7745.448221721122,
+      "coarse_share": 0.0,
+      "recall@0.1FPPI": 0.06220872946126601,
+      "recall@0.5FPPI": 0.20529413331202898,
+      "recall@1.0FPPI": 0.2782615642725893,
+      "recall@IoU50": 0.6835104258208836,
+      "rel_cost": 1.0
+    }
+  ],
+  "git_sha": "acd55fcfd572ebc03bb4aa4e23ac0572b5f1d357",
+  "git_dirty": true,
+  "python": "3.13.1"
+}

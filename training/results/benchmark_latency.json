@@ -1,0 +1,16 @@
+{
+  "checkpoint": "/Users/minh/Code/Project/NienLuan/ChuyenNganh/training/checkpoints/density/density_tiny_in512_seed42.pth",
+  "device": "mps",
+  "threshold": 1.699374794960022,
+  "frames": 100,
+  "prep_ms_median": 1.0516038164496422,
+  "infer_ms_median": 2.8655831702053547,
+  "select_ms_median": 0.06906315684318542,
+  "stage1_ms_median": 3.8662091828882694,
+  "keep_ratio_mean": 0.8557857142857143,
+  "tiles_per_frame_mean": 21.48,
+  "detector_ms_per_tile": null,
+  "git_sha": "acd55fcfd572ebc03bb4aa4e23ac0572b5f1d357",
+  "git_dirty": true,
+  "python": "3.14.7"
+}

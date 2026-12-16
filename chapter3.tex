@@ -1,0 +1,553 @@
+% ============================================================
+%  CHAPTER 3 -- METHODOLOGY
+%  Required packages (already in or to add to main.tex preamble):
+%    \usepackage{booktabs}
+%    \usepackage{amsmath, amssymb}
+%    \usepackage{tikz} \usetikzlibrary{arrows.meta, positioning}
+%    \usepackage{algorithm} \usepackage{algpseudocode}
+%    \usepackage{todonotes}
+%    \usepackage[noabbrev]{cleveref}
+% ============================================================
+
+\chapter{Methodology}
+\label{chap:methodology}
+\label{ch:method}
+
+\section{Overall Model of the Problem}
+\label{sec:method-overview}
+\label{sec:method-formulation}
+
+\subsection{The Pipeline in Detail}
+\label{sec:method-pipeline-detail}
+
+Let the uniform tiling baseline (\sahi{}~\cite{sahi}) run the detector on all $N(I;t)$ tiles of the grid covering frame $I$. Its total cost is
+\begin{equation}
+  \label{eq:method-uniform-cost}
+  C_{\mathrm{uniform}} = N(I;t) \cdot C_{\mathrm{det}},
+\end{equation}
+On VisDrone validation at $t = 256~\mathrm{px}$, the measured empty-tile fraction is $E = 37.2\%$: roughly 10 of the ${\sim}26$ forward passes per frame are spent on tiles containing no annotated object.
+
+\dat{} restructures this cost.
+A density network produces $\tilde{D}$, an estimate of where objects are, at cost $C_{\mathrm{dens}}$; a selection policy maps $\tilde{D}$ to a set of tiles; the detector runs only on the selected $K$ tiles.
+The total cost is
+\begin{equation}
+  \label{eq:method-cost}
+  C_{\dat{}} = C_{\mathrm{dens}} + K \cdot C_{\mathrm{det}},
+  \qquad K \le N(I;t),
+\end{equation}
+and the aim is $C_{\dat{}} < C_{\mathrm{uniform}}$ while AP and AR remain within 1.0 point of the uniform baseline (\cref{sec:method-evaluation}).
+
+Two constraints define the operating envelope.
+First, the empty-tile fraction is a ceiling: savings come only from skipped empty ground, so the realisable saving cannot exceed $E$.
+Second, the decision must be cheaper than the work it saves: if $C_{\mathrm{dens}}$ approaches $C_{\mathrm{det}}$, \cref{eq:method-cost} admits no saving at all.
+The success criteria instantiated in \cref{sec:method-cost-model} apply: occupied-tile recall $\ge 90\%$ at $C_{\mathrm{dens}} \le 2.9$ GFLOPs, and a realised saving of at least two-thirds of the oracle bound $E$ (24.8\% of total cost), with AP and AR within 1.0 point of uniform tiling.
+
+The central hypothesis, argued in \cref{sec:method-density}, is that deciding \emph{where} objects are is a far easier problem than detecting \emph{what} they are: a density grid answers one number per coarse cell, tolerates 32-px error, and needs no NMS, so a network roughly two orders of magnitude smaller than the detector should suffice.
+
+The full pipeline is shown in \cref{fig:method-pipeline}.
+Each stage is described in detail here; the sections that follow specify each one completely, and \cref{sec:method-algorithm} states the assembled procedure as a single algorithm.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/pipeline_visual_flow.pdf}
+  \caption{The \dat{} inference pipeline on one VisDrone frame, with real per-stage outputs.}
+  \label{fig:method-pipeline}
+\end{figure}
+
+Stages 4--5 are exactly the \sahi{} baseline (detector on tiles, then merging); the contribution is stages 2--3, the density network and the selection policy, which together replace the uniform grid with a density-selected one.
+
+In the first stage, \emph{input normalisation}, the frame arrives at its native resolution (for VisDrone, typically $1360 \times 765$ or similar per-image shapes).
+Two consumers follow, and each receives a differently prepared copy: the density network needs one fixed input shape for a single set of learned weights, while the detector needs pixel crops at native resolution so that objects are presented, un-resampled, at the scale the tiling chose for them.
+The frame is therefore kept at full resolution for cropping, and simultaneously resized to a fixed $512 \times 512$ square for the density pass (aspect ratio not preserved; \cref{sec:method-density-io}).
+
+The second stage, \emph{density estimation}, invokes the density network (\cref{sec:method-density}), which consumes the $512 \times 512$ input and emits two coarse grids at 32-px cell resolution: $\tilde{D}$, a density map whose integral over any region estimates the expected object count inside it, and $G_s$, the mean object size in pixels.
+Both grids are produced in a single forward pass costing $C_{\mathrm{dens}}$ (by design at least an order of magnitude less than the detector) and are then resampled back to the frame's true grid dimensions $(g_h, g_w)$, with the density resampled sum-preservingly so the map still totals the object count.
+At this point nothing has been detected: the pipeline knows only \emph{where} objects probably are and \emph{how big} they probably are, expressed as two grids of numbers.
+
+The third stage, \emph{tile selection}, applies the selection policy (\cref{sec:method-selection}) to convert the grids into a set of tiles.
+Every candidate tile $T$ of the uniform grid receives a score $s(T)$, the integral of $\tilde{D}$ over its footprint (i.e.\ the expected object count), and tiles with $s(T) \ge \tau$ are selected.
+The thresholded mask is dilated by $d = 2$ cells as a safety margin, an optional sparse exploration scan covers unselected regions, and the scale grid $G_s$ sizes each selected region's tiles from the set $\{256, 384, 512\}$~px (\cref{sec:method-grid-size}).
+The output of this stage is the set of $K$ tiles the detector will actually visit, with $K \le N(I;t)$; this is the only point at which compute is saved, and everything downstream depends on the selection being both cheap and safe.
+
+In the fourth stage, \emph{tiled detection}, each selected tile is cropped from the native-resolution frame, resized to the detector's 640-px input, and passed through the detector.
+The default detector is YOLOv8s; Faster R-CNN and RT-DETR serve as reference points (\cref{sec:method-detector}).
+Boxes are transformed from tile-local coordinates back to image coordinates, and each box carries a record of which of its edges lie on internal tile seams.
+The per-tile stage is unchanged from the \sahi{} baseline: the same detector, same weights, same input size; the only difference is \emph{which} tiles are visited.
+
+The final stage, \emph{boundary-aware merging}, pools the per-tile boxes from all selected tiles and merges them (\cref{sec:method-merge}): fragments flagged as seam-cut are stitched to their counterparts across the seam, and standard per-class NMS then removes duplicates produced by overlapping tiles.
+The merged list is the pipeline's final output and the input to all evaluation.
+
+As a \emph{dataflow summary}, one frame enters and two representations are derived from it: the resized square for density, and the native frame for cropping.
+The density pass costs $C_{\mathrm{dens}}$ and touches every pixel once; the detection stage costs $K \cdot C_{\mathrm{det}}$ and touches only selected regions; the merging stage is bookkeeping on coordinate lists and costs no detector forward passes.
+Total cost follows \cref{eq:method-cost}, and the whole pipeline is deterministic at inference time given a fixed threshold $\tau$.
+
+% ------------------------------------------------------------
+
+% ------------------------------------------------------------
+
+\section{Tile Grid Construction}
+\label{sec:method-grid}
+
+\subsection{Grid Geometry and Overlap}
+\label{sec:method-grid-geometry}
+
+Tiles are laid on a regular grid with stride $s_t = t(1 - o)$; at $t = 256~\mathrm{px}$ and $o = 0.2$, $s_t = 205~\mathrm{px}$ and the overlap band is 51~px.
+The grid origin is the image origin.
+In each dimension, starts run $0, s_t, 2 s_t, \dots$ while $\text{start} + t < \text{extent}$, and the final tile is snapped flush to the edge so that every forward pass has the same shape.
+For a $1360 \times 765$ frame this gives column starts $0, 205, 410, 615, 820, 1025$ with the last tile flushed to $1104$, and row starts $0, 205, 410$ flushed to 509: 28 tiles in total.
+Measured validation averages are ${\sim}26$ tiles per image at 256~px and 7.8 at 512~px.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{images/uniform_tiling.png}
+  \caption[Uniform tiling on a 1360$\times$765 frame.]{Uniform tiling on a 1360$\times$765 frame (28 tiles).}
+  \label{fig:tile-grid}
+\end{figure}
+
+The grid uses 256-px tiles with 20\% overlap (stride 205); two alternating hatch styles mark adjacent tiles, the final tile is snapped flush to the edge, and the 51-px overlap bands appear between columns and rows.
+
+
+\subsection{Tile Size and the Magnification Relation}
+\label{sec:method-grid-size}
+
+Tile size is governed by the magnification relation between object size, tile size, and network input: with a 640-px detector input and the 22.8-px median object, a 256-px tile presents objects at ${\sim}57$~px, the size detectors are competent at.
+The overlap band of 51~px is narrower than the 90th-percentile object (58.4~px), so roughly 10\% of validation objects may be cut by every covering tile; this is handed to boundary-aware merging (\cref{sec:method-merge}).
+
+Where the predicted scale grid $G_s$ indicates locally smaller objects, smaller tiles are preferred, and vice versa.
+The mapping rule is fixed as a design choice to be ablated, as follows. For each selected region, let $\bar{s}$ be the scale-predicted median object size; the tile edge $t$ is chosen from the discrete set $\{256, 384, 512\}$~px as the largest $t$ satisfying $\bar{s} \cdot \mathrm{imgsz}/t \ge t_{\mathrm{target}}$, where $\mathrm{imgsz} = 640$ and $t_{\mathrm{target}} = 32$~px is the lower bound of the size range the detector handles well. If no admissible $t$ exists, the smallest tile is used.
+This rule places the median object of each region at or above 32~px at the network input; the ablation compares it against fixed 256-px tiling to measure whether the scale grid earns its cost.
+
+\subsection{The Role of the Two Predicted Grids}
+\label{sec:method-grid-grids}
+
+The two predicted grids, $\tilde{D}$ and $G_s$, exist because the selection problem has two degrees of freedom: \emph{which} regions to examine, and \emph{at what resolution}.
+The density grid answers the first question through the selection policy (\cref{sec:method-selection}); the scale grid answers the second through per-region tile sizing.
+Without the scale grid, \dat{} reduces to a selective tiling with one fixed tile size, and the adaptive part of its name is only half-realised: objects would be oversampled in large-object regions and undermagnified in small-object regions.
+
+Both grids are consumed by the tiling planner; neither is fed into the detector itself.
+Keeping the detector's input untouched is a deliberate design decision: it preserves the detector-agnostic property claimed in \cref{sec:theory-detectors}, under which every comparison against the uniform baseline shares the same detector.
+Feeding density predictions directly into the detector as an input channel or attention prior would require retraining it, couple the method to one architecture, and invalidate the controlled-comparison protocol; this possibility is recorded as future work (\cref{chap:intro}) and not pursued here.
+
+% ------------------------------------------------------------
+
+% ------------------------------------------------------------
+
+\section{The Density Network}
+\label{sec:method-density}
+
+\subsection{Functional Requirements and Input--Output Specification}
+\label{sec:method-density-io}
+
+The network must produce, at a cell size of $c = 32$ image pixels, two grids of the same shape: $\tilde{D}$, whose integral over any region estimates the object count inside it, and $G_s$, the mean object size in pixels per cell (zero where unknown).
+Both are consumed by the tiling planner: $\tilde{D}$ decides \emph{whether} a region is examined, $G_s$ decides at what tile size.
+A network predicting density alone would leave the pipeline without a scale estimate.
+
+The input is the whole frame resized to a fixed square of 512~px; aspect ratio is deliberately not preserved.
+Both the image and the target grid undergo the same anisotropic resampling, and the predicted grid is resampled back to the image's true $(g_h, g_w) = (\lceil H/c \rceil, \lceil W/c \rceil)$ at inference.
+The cancellation is only approximate: the resampling is not invertible, and an isotropic Gaussian splat in the resampled grid corresponds to an anisotropic one in image space, so the round trip introduces a small, spatially varying distortion that is accepted as part of the design.
+Letterboxing would spend compute on padding to no benefit at this resolution.
+
+The network's output is a fixed square grid of $512/16 = 32$ cells per side, resampled to the true image grid afterwards.
+Decoupling the output size from the tile grid lets one model serve every image shape in the dataset.
+Density is expressed as objects per cell so that the map sums to the object count, and the resampling renormalises to preserve that sum; the scale grid, being an intensive quantity, is resampled without renormalisation.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/density_shapes.pdf}
+  \caption[Tensor shapes through the density branch.]{Tensor shapes through the density branch, on the VisDrone validation frame of \cref{fig:empty-tiles-frame}.}
+  \label{fig:density-shapes}
+\end{figure}
+
+The frame $1360 \times 765$ is resized (aspect ratio not preserved) to $512 \times 512$, then the network (stride 16) emits two $32 \times 32$ grids $\tilde{D}$ and $G_s$.
+These are resampled to the frame's cell grid $43 \times 24$ (cell $= 32$~px); density resampling is sum-preserving, scale resampling is plain interpolation, and the round trip is only approximate (anisotropic, not invertible).
+
+
+\subsection{Network Architecture}
+
+The proposed network (the tiny CNN) is a deliberately small CNN: a stem of four stride-2 convolution blocks (each Conv--BatchNorm--ReLU) reducing $512^2$ to $32^2$, two stride-1 refinement blocks, and a $1 \times 1$ convolution head emitting the two output channels.
+The base width is 16 channels.
+\Cref{tab:method-tinycnn} traces a $512 \times 512$ input through every layer: shape, kernel, stride, and parameter count.
+The network is fully convolutional; a frame of any shape would pass through the same layers with proportionally resized feature maps, although in this design the input is always the fixed $512 \times 512$ square.
+
+\begin{table}[H]
+  \centering
+  \caption{Layer-by-layer specification of the tiny CNN at a $512 \times 512$ input.}
+  \label{tab:method-tinycnn}
+  \begin{tabular}{llrr}
+    \toprule
+    Layer & Output shape & Kernel / stride & Parameters \\
+    \midrule
+    Input            & $3 \times 512 \times 512$   & --                     & -- \\
+    Conv stem 1      & $16 \times 256 \times 256$  & $3\times3$, s=2       & 480 \\
+    Conv stem 2      & $16 \times 128 \times 128$  & $3\times3$, s=2       & 2{,}352 \\
+    Conv stem 3      & $16 \times 64 \times 64$    & $3\times3$, s=2       & 2{,}352 \\
+    Conv stem 4      & $16 \times 32 \times 32$    & $3\times3$, s=2       & 2{,}352 \\
+    Conv refine 1    & $16 \times 32 \times 32$    & $3\times3$, s=1       & 2{,}352 \\
+    Conv refine 2    & $16 \times 32 \times 32$    & $3\times3$, s=1       & 2{,}352 \\
+    Head ($1\times1$)& $2 \times 32 \times 32$     & $1\times1$, s=1       & 34 \\
+    \midrule
+    Total            & --                           & --                     & ${\sim}$12{,}300 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.6\textwidth]{images/tiny_cnn_transformer_style-v2.png}
+  \caption{The tiny CNN architecture as slabs ($C \times H \times W$ per layer). Yellow squares are convolution kernels, dashed lines trace the receptive field of one output cell, and the two heatmaps on the right are the outputs $\tilde{D}$ (density) and $G_s$ (scale).}
+  \label{fig:tiny-cnn}
+\end{figure}
+
+Each Conv layer is followed by BatchNorm (16 affine parameters) and ReLU, folded into the counts above; no pooling, downsampling is by stride only.
+The two output channels of the head are $\tilde{D}$ (density) and $G_s$ (mean size), both at a $32 \times 32$ cell grid, i.e.\ one cell per 16 input pixels, matching the 32-px cell definition after the grid is resampled to image coordinates.
+The measured compute is ${\sim}0.59$ GFLOPs (hook-count, \cref{tab:method-backbones}) at $512 \times 512$, dominated by the early stride-2 layers, which is the regime intended for \dat{}: roughly one sixth of a single 640-px detector pass (${\sim}3.65$ GFLOPs hook-count), comfortably inside the 2.9-GFLOPs budget and far below the detector-based coarse pass it replaces.
+\Cref{tab:method-backbones} lists the ablation backbones of increasing cost. The purpose of the ablation is to locate where accuracy stops improving, because a density estimate as expensive as the detector it guides defeats the method's purpose.
+
+\begin{table}[H]
+  \centering
+  \caption{Density-network backbones for the ablation.}
+  \label{tab:method-backbones}
+  \footnotesize
+  \begin{tabular}{lp{2.4cm}p{7.6cm}}
+    \toprule
+    Backbone & Measured cost & Purpose \\
+    \midrule
+    Tiny CNN (proposed) & 0.59 GFLOPs & purpose-built CNN, trained from scratch; the proposal \\
+    ShuffleNet & 0.25 GFLOPs & lightweight mobile backbone, ImageNet pretrained \\
+    MobileNetV3-Small & 0.37 GFLOPs & lightweight mobile backbone, ImageNet pretrained \\
+    Wide CNN variant & 2.23 GFLOPs & width ablation of the proposal \\
+    SqueezeNet & 2.89 GFLOPs & compact ImageNet-pretrained backbone \\
+    EfficientNet-B0 & 3.50 GFLOPs & ImageNet-pretrained, compound-scaled \\
+    ViT-Tiny & 11.18 GFLOPs & ImageNet-pretrained ViT-Tiny/16 with linear head \\
+    ResNet-18 & 15.26 GFLOPs & ImageNet-pretrained, truncated at stride 16 \\
+    \midrule
+    YOLOv8s coarse pass & 3.65 GFLOPs @ 640 & the detector-based estimate \dat{} replaces \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+All costs in \cref{tab:method-backbones} are measured in the hook-count convention (rate $8.9$ GFLOPs per megapixel, i.e.\ ${\sim}3.65$ GFLOPs for a 640-px YOLOv8s pass); the vendor MAC-count figure for the same detector, $28.6$ GFLOPs, is not comparable to these numbers.
+
+\subsection{Ground Truth: Gaussian Splatting}
+\label{sec:method-splatting}
+
+For each training image the target grids are built at a cell size of $c = 32$~px, so that a $1360 \times 765$ frame yields $g_w \times g_h = 43 \times 24$ cells. For every ground-truth box with centre $(x, y)$ and size $s = \sqrt{wh}$, unit mass is deposited at the grid coordinate $(x/W \cdot g_w,\; y/H \cdot g_h)$. Each point is then splatted as a normalised 2-D Gaussian of width $\sigma_{\mathrm{cells}}$ cells, so that the grid sums to the object count; mass lost off the grid edge is restored by renormalisation, because an object near the border is still an object that must be tiled.
+
+For the density grid, all weights are one.
+For the scale grid, the size-valued splat and the unit splat use identical kernels and their elementwise ratio gives a Gaussian-weighted \emph{local mean} size rather than a sum, which is what the phrase typical object size here refers to.
+The scale target is divided by a fixed normaliser of 64~px before regression so targets lie near $[0,1]$; cells with no contributing object are zero and masked out of the loss.
+
+The Gaussian width is $\sigma_{\mathrm{cells}} = 1.0$ cell, matching the implementation.
+Blurring makes the target a smooth function of position, softens one-cell prediction error, and preserves total mass (\cref{sec:method-splatting}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/gaussian_splat.pdf}
+  \caption{Gaussian splatting on a VisDrone validation frame.}
+  \label{fig:gaussian-splat}
+\end{figure}
+
+Panel~(a) shows the annotated boxes and centres (27 objects); panel~(b) deposits unit point masses at the cell coordinates; panel~(c) shows the grid after smoothing with $\sigma = 1$ cell and renormalisation, summing to exactly 27, the object count.
+
+
+\subsection{Loss Function and Occupancy Metric}
+
+Training minimises mean squared error between predicted and target grids, over both channels, with loss weight concentrated on non-zero cells; otherwise the near-all-zero target is best fit by predicting zero everywhere.
+A simplification ablation trains a single-channel, occupancy-only variant (an occupancy-only binary objective); if a yes/no classifier matches the density regression, the simpler formulation is the right one and the thesis reports it as such.
+
+Because MSE is a poor proxy for the quantity that matters, during training and selection the tracked metric is occupied-tile recall (\cref{sec:method-selection}): the fraction of uniform-grid tiles containing at least one annotated object that the network marks for detection.
+MSE and occupancy recall can move in opposite directions; the success criterion is stated in recall.
+
+% ------------------------------------------------------------
+
+% ------------------------------------------------------------
+
+\section{Tile Selection Policy}
+\label{sec:method-selection}
+
+\subsection{Threshold-Based Selection}
+
+Selection operates per tile, not per cell.
+Let $T$ denote the spatial footprint of a candidate tile of side $s = 256~\mathrm{px}$.
+The selection score of $T$ is the integral of the predicted density over its entire footprint, discretised as a sum over the covered cells:
+\begin{equation}
+  \label{eq:method-threshold}
+  s(T) \;=\; \sum_{(i,j)\,\in\,T} \tilde{D}[i,j],
+  \qquad
+  T \text{ is selected} \iff s(T) \;\ge\; \max\bigl(\tau_{\mathrm{abs}},\; \rho \cdot \operatorname{peak}(\tilde{D})\bigr),
+\end{equation}
+where $\rho \in (0, 1]$ is a relative threshold and $\operatorname{peak}(\tilde{D}) = \max_{i,j} \tilde{D}[i,j]$ is the peak value of the predicted density map of the \emph{current frame}; $\tau_{\mathrm{abs}}$ is a small absolute floor that guarantees selection of tiles in near-empty frames whose peak is negligible.
+The threshold is therefore per-frame: $\rho$ scales each frame's peak density so that a busy frame selects proportionally more tiles than a sparse one, while the absolute floor prevents the degenerate case $\rho \cdot \operatorname{peak}(\tilde{D}) \to 0$ from selecting nothing.
+Because $s(T)$ approximates the expected number of objects inside $T$, the policy admits an intuitive reading: a tile is examined by the detector when its expected object count reaches a fraction $\rho$ of the strongest evidence in the frame.
+Every grid tile is scored by \cref{eq:method-threshold}, and only then is the resulting selected set dilated (\cref{sec:method-selection}); this is the single selection rule of the pipeline, used consistently in the algorithm of \cref{sec:method-algorithm} and in the notation of the front matter.
+
+The robustness of the integrated formulation needs a precise statement.
+Because $s(T)$ is a sum, a single-cell spike (an isolated out-of-distribution activation in $\tilde{D}$) contributes its full value to $s(T)$ and is \emph{not} diluted by the other cells of the tile.
+Sum aggregation therefore does not suppress a spike by itself; such robustness as the rule has comes entirely from the smoothness of the training target: Gaussian splatting with $\sigma_{\mathrm{cells}} = 1.0$ (\cref{sec:method-splatting}) spreads each ground-truth object over a small neighbourhood of cells, so the network is optimised to produce smooth, spatially diffuse density estimates instead of impulsive peaks. In practice, whether that indirect protection suffices is an empirical question, and the aggregation rule itself is therefore ablated: sum, mean (score averaged over the tile's $8 \times 8 = 64$ cells), and clipped sum (per-cell contributions capped) are compared as a planned experiment in \cref{sec:method-evaluation}.
+
+Three operating points are fixed across the experiments, and their names encode where each sits on the recall--cost curve. \emph{Lean} ($\rho = 0.15$) keeps only tiles whose evidence reaches $15\%$ of the frame peak, maximising the GFLOPs saving and accepting a small recall loss as the price. \emph{Balanced} ($\rho = 0.08$) sits near the knee of the curve. \emph{Safe} ($\rho = 0.05$) is the near-lossless end, which additionally spends up to two sparse exploration passes on unselected regions (\cref{sec:method-selection}) so that no entire undetected cluster is silently abandoned; it is also the operating point closest to the solved-threshold behaviour that met the recall bars.
+Because $\rho$ scales the per-frame peak, a higher $\rho$ drops borderline tiles while leaving strong-evidence tiles untouched, so the three points differ mainly in how much of the periphery they keep. The reported results (\cref{tab:exp-dat}) use these values, and the measured spread between them ($41.3$ down to $16.3\%$ saved, within $1.0$ AP of each other) is the practical price ladder of the method.
+
+The relative form carries a measured risk: the per-frame peak normalisation assumes that the density map's dynamic range is stable across executors and domains.
+When a retrained density network produces a flat, low-peak map, the fixed relative thresholds over-select severely (26.5 tiles per image in the measured case); the operating thresholds must therefore be re-solved per executor, as the results chapter discusses.
+What transfers across executors is the pipeline: the selection, sizing, merging, and accounting stages are executor-agnostic and run unchanged under any density network and detector. Its operating point does not transfer. The absolute thresholds are calibrated quantities tied to a specific executor's score scale and must be re-solved whenever the executor changes.
+
+Finally, because the floor $\tau_{\mathrm{abs}}$ only intervenes in near-empty frames, degradation of the estimate affects the tiles whose evidence is actually wrong. The peak term, however, does couple the frames, and a single corrupted, high-peak frame can inflate its own threshold and drop tiles that a purely absolute rule would retain; this trade-off is accepted in exchange for robustness to scale shifts between models and splits.
+
+An absolute reference threshold is retained as a calibration step: the constrained solve of \cref{sec:method-training} returns $\tau^{*}$ on the tuning split, and this solved value anchors the choice of $\rho$ (the corresponding relative values are recorded in the model report).
+The end-to-end evaluation nevertheless uses the relative thresholds above, because a single absolute $\tau^{*}$ is brittle to the scale shift between retuned models and splits; the relative form keeps the operating points comparable at a modest cost in peak-normalisation sensitivity.
+
+\subsection{Dilation, Exploration, and Error Asymmetry}
+
+The thresholded mask is dilated by $d = 2$ cells (binary dilation with a $3\times3$ structuring element, two iterations).
+Dilation is a safety margin in both directions at once: objects near a region boundary remain inside the selected area, and a density estimate off by one or two cells is compensated.
+The value $d = 2$ is fixed.
+
+An optional sparse exploration scan samples unselected regions with a small number of additional detector passes. Candidate positions are laid out on a coarse grid of 768-px exploration tiles whose stride equals the tile size (no overlap), and at most \texttt{explore\_stride\_tiles} of them (two at the safe operating point) are run over the least-covered unselected area, so that an entire undetected cluster is not silently abandoned. Its cost is low because the scan is sparse, never a full sweep of the empty area.
+It safeguards against the most severe failure mode of the method, and it is fixed by default as up to a handful of large exploration tiles over unselected area (\cref{app:parameters}); whether it runs by default, and how many passes it spends, is an ablation arm, with its cost always included in the \dat{} total.
+
+These safeguards reflect the asymmetry of the two error types.
+A false positive runs one wasted detector pass and forfeits part of the saving; a false negative drops every object in that tile permanently, and no later stage can recover it.
+The policy therefore leans toward over-selection (low threshold, generous dilation, sparse exploration), and the operating point is reported as one point on a recall--cost curve, not as the method's result.
+Whatever the operating point, the selection mask fixes a hard upper bound on recall: the fraction of ground-truth objects whose centres fall inside selected tiles.
+This coverage is always reported alongside realised recall; a \dat{} result cannot be interpreted without it.
+
+% ------------------------------------------------------------
+
+% ------------------------------------------------------------
+
+\section{Tiled Detection and Merging}
+\label{sec:method-detector}
+
+For each selected tile: (1) crop the region from the original image; (2) resize to the detector's 640-px input; (3) run the detector, YOLOv8s by default, with Faster R-CNN~\cite{fasterrcnn} and RT-DETR~\cite{rtdetr} as reference points if the schedule permits; (4) map boxes from tile-local to image coordinates.
+At most 300 detections per tile are retained (\cref{app:parameters}).
+
+The detector is trained on tiles, not whole frames (\cref{sec:method-training-proc}): boxes clipped to tile boundaries, slivers of 2-px edge or less filtered, a 0.1 fraction of empty tiles retained.
+The detector then sees objects at the scale the tiles present them (${\sim}57$~px at 256-px tiles) rather than the scale whole frames present them (${\sim}10.7$~px).
+
+\subsection{Boundary-Aware Merging}
+\label{sec:method-merge}
+
+Per-tile boxes, in image coordinates, are merged in three steps (\cref{sec:method-merge}).
+First, each box is \emph{marked}: the edges that lie on an \emph{internal} tile seam are flagged, while edges on the image border are never marked because the tiling did not cut them.
+Second, the flagged fragments are \emph{stitched}: pairs of boxes with flagged opposite edges across a common seam are merged into their union.
+Third, the stitched list is \emph{suppressed} with standard per-class NMS (IoU threshold 0.5), capped at 2{,}000 detections.
+
+Standard NMS alone is the strawman: two halves of a cut object have IoU $\approx 0$ and both survive.
+Non-maximum merging catches fragments but can absorb a small true positive into a larger neighbouring false positive, a measured net loss.
+Boundary-aware merging is therefore the default.
+\begin{figure}[H]
+  \centering
+  \vspace{-0.5\intextsep}%
+  \includegraphics[width=\textwidth]{images/merging.pdf}
+  \captionsetup{skip=3pt}
+  \caption{Fragmented detections at tile seams and boundary-aware stitching.}
+  \label{fig:merging}
+\end{figure}
+
+Panel~(a) shows raw per-tile detections on the frame of \cref{fig:empty-tiles-frame}, where two adjacent tiles share the seam at $x = 615$: an object straddling the seam is detected twice, once truncated in each tile, and the two fragments have IoU $\approx 0$ so both survive as separate predictions.
+Panel~(b) shows standard NMS collapsing the duplicate but leaving both fragments, since they barely overlap, and panel~(c) shows boundary-aware stitching uniting the two fragments into a single box whose extent matches the underlying object, computed by the merge implementation itself.
+
+The merged list is the final output of the pipeline and the input to all evaluation.
+
+% ------------------------------------------------------------
+
+\subsection{Full Inference Procedure}
+\label{sec:method-algorithm}
+
+The full inference procedure assembles the stages above into a single pass over a frame. First, the input frame is resized to $512 \times 512$ (aspect ratio not preserved) and passed through the density network to obtain $\tilde{D}$ and $G_s$. Both grids are then resampled to the image's true $(g_h, g_w)$, using sum-preserving interpolation for the density. Next, each grid tile's selection score $s(T)$ is computed, the cells covered by tiles with $s(T) \ge \max(\tau_{\mathrm{abs}}, \rho \cdot \operatorname{peak}(\tilde{D}))$ are marked, and the marked cell mask is dilated by $d = 2$ cells; sparse regions may optionally be explored as well.
+
+From the selected cells, the tile grid is generated so that it intersects them, with per-region tile sizes taken from $G_s$. Each selected tile is then cropped, resized to 640, processed by the detector, transformed back to image coordinates, and its interior-seam edges marked.
+
+Finally, fragments are stitched across seams, standard NMS (IoU threshold 0.5) is applied, and the merged box list is returned as the pipeline output.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/selection_dilation.pdf}
+  \caption{Tile selection and dilation on the frame of \cref{fig:gaussian-splat}.}
+  \label{fig:selection-dilation}
+\end{figure}
+
+Panel~(a) shows the density heatmap with per-tile selection scores $s(T)$; panel~(b) marks tiles passing the per-frame threshold $\max(\tau_{\mathrm{abs}}, \rho \cdot \operatorname{peak}(\tilde{D}))$; panel~(c) shows the result after dilating the marked cell mask by $d = 2$ cells, which grows the selection from 13 to 24 of 28 tiles, quantifying the cost of the safety margin.
+
+
+% ------------------------------------------------------------
+
+% ------------------------------------------------------------
+
+\section{Training Procedure}
+\label{sec:method-training-proc}
+
+Training is two-staged and never consults the evaluation split for tuning.
+The first stage trains the tile-level detector that constitutes the uniform-tiling baseline; the second trains the density network on Gaussian-splat ground truth and derives the selection threshold by constrained optimisation on the validation split.
+Detector training uses the training split; threshold solving uses the validation split; accuracy is measured on the held-out test-dev split and reported as evaluation, so every tuning decision in the pipeline can be traced to data disjoint from the evaluation split.
+
+\subsection{Stage 1: Detector on Tiles}
+
+Training images are cut into 256-px tiles with 20\% overlap; boxes are clipped, slivers filtered, and a 0.1 fraction of empty tiles retained.
+Labels are written in normalised YOLO format.
+YOLOv8s is trained on these tiles; epoch count, batch size, and optimiser follow the training protocol (\cref{app:parameters}).
+Evaluation of this stage is the uniform tiling baseline on the held-out test-dev split: AP, AP50, AP75, and size-stratified AP.
+
+\subsection{Stage 2: Density Network}
+\label{sec:method-training}
+
+Ground-truth grids are built by Gaussian splatting (\cref{sec:method-splatting}) for every training image.
+The network is trained by weighted MSE over the density and scale channels.
+
+The operating threshold $\tau$ of \cref{eq:method-threshold} is obtained by an offline procedure, not by trial and error.
+It formulates threshold selection as a constrained optimisation over a tuning split that is disjoint from the evaluation split: the validation split of VisDrone (548 images; \cref{app:parameters}).
+Writing $\mathcal{T}_{\tau}$ for the set of tiles selected at threshold $\tau$, the solver returns
+\begin{equation}
+  \label{eq:method-solve-exact}
+  \tau^{*} \;=\; \arg\min_{\tau} \; \bigl|\mathcal{T}_{\tau}\bigr|
+\end{equation}
+subject to the two recall constraints
+\begin{equation}
+  \label{eq:method-solve-constraints}
+  R_{\mathrm{occ}}(\tau) \;\ge\; \min(0.90 + m,\; 1)
+  \quad\text{and}\quad
+  R_{\mathrm{cov}}(\tau) \;\ge\; \min(0.99 + m,\; 1),
+\end{equation}
+where $R_{\mathrm{occ}}$ is the occupied-tile recall, $R_{\mathrm{cov}}$ the object-coverage recall, and $m \ge 0$ a safety margin that \emph{tightens} the constraints.
+Minimising the number of selected tiles is equivalent to minimising detector cost (\cref{sec:method-cost-model}), so $\tau^{*}$ is the strictest admissible threshold, the operating point that saves the most computation while still satisfying both recall constraints.
+The safety margin $m$ compensates for distribution shift between the split on which the threshold is solved and the split on which the system is evaluated.
+One such shift is already measured: the pilot empty-tile fraction at 256~px is 51.1\% on the training split but 37.2\% on the validation split, so a threshold solved on training statistics would be miscalibrated for evaluation, and the same caution applies across the validation and test-dev splits.
+
+Because the selection decision is a monotone predicate on a cached score, the solver evaluates every observed candidate threshold exhaustively (the exact feasible boundary is found instead of sampled), and the resulting $\tau^{*}$, the constraint values achieved, and the margin are recorded with the results for reproducibility.
+
+The solve is repeated independently for each candidate architecture of the density network, on that architecture's own score scale, so that cross-model comparisons hold each network at its respective optimum, not at an arbitrary common threshold.
+
+% ------------------------------------------------------------
+
+% ------------------------------------------------------------
+
+\section{Cost Model and Success Criteria}
+\label{sec:method-cost-model}
+
+All costs are counted in GFLOPs, under the full-cost accounting rule of \cref{sec:method-cost-model}: the density pass is included in every \dat{} total, and any whole-image pass is included in the baseline total.
+\Cref{tab:method-cost} reports the measured cost positions on the full VisDrone test-dev split (1{,}610 images, 512-px tiles, overlap 0.2, YOLOv8s-class detector, ShuffleNet density network), and \cref{fig:cost-projection} visualises the same figures.
+
+\begin{table}[H]
+  \centering
+  \caption[Measured cost positions.]{Measured cost positions by policy (full test-dev, 1{,}610 images).}
+  \label{tab:method-cost}
+  \begin{tabularx}{\textwidth}{lrrX}
+    \toprule
+    Policy & Tiles/img & GFLOPs/frame & Note \\
+    \midrule
+    Whole frame       & $1.0$  & $3.6$  & single detector pass \\
+    Uniform 512 px    & $10.4$ & $38.0$ & baseline \\
+    \dat{} (lean)     & $6.1$  & $22.3$ & $41.3$ \% saved vs uniform \\
+    \dat{} (balanced) & $7.1$  & $26.2$ & $31.0$ \% saved vs uniform \\
+    \dat{} (safe)     & $8.7$  & $31.8$ & $16.3$ \% saved vs uniform \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{images/cost_projection.pdf}
+  \caption{Measured GFLOPs per frame by policy (full test-dev).}
+  \label{fig:cost-projection}
+\end{figure}
+
+The hatched segments are the density-pass budget (ShuffleNet 0.25 GFLOPs per frame).
+Totals are 3.6 (whole frame), 38.0 (uniform 512), 22.3, 26.2 and 31.8 GFLOPs; savings versus uniform 512 are 90.4, 41.3, 31.0 and 16.3\%.
+
+The oracle-bound figures above assume that only tiles empty of annotated objects are skipped, with no dilation and no exploration scan; the realisable saving is strictly lower.
+Dilation with $d = 2$ cells (64~px) marks the neighbours of every selected tile as candidates, activating tiles that straddle the boundary between dense and empty regions; the resulting saving reduction is measured by the planned ablation over $d \in \{0, 1, 2, 4\}$ (\cref{sec:method-evaluation}).
+A threshold above zero can additionally skip sparsely occupied tiles, trading recall for cost beyond the oracle bound; the recall--cost curve is the reporting instrument for that trade-off, instead of the oracle bound.
+
+The detector-based coarse pass that \dat{} replaces costs 3.65 GFLOPs (hook-count) at a 640-px input (YOLOv8s); a 1024-px coarse pass costs proportionally more, and is reported as a sensitivity when the coarse-pass baseline is ablated.
+The density-pass budget of 2.9 GFLOPs was set at pre-registration time from the vendor MAC-count convention (roughly one tenth of the published 28.6-GFLOPs figure, equivalent to ${\sim}0.37$ GFLOPs in hook-count terms); it is retained unchanged as a protocol constant. Since every network in this thesis, including the coarse-pass baseline, is measured under the same hook-count convention, all internal comparisons remain valid.
+
+The saving realised by \dat{}, as a fraction of the uniform baseline, is
+\begin{equation}
+  \label{eq:method-saving}
+  \eta \;=\; 1 - \frac{C_{\mathrm{dens}} + K \cdot C_{\mathrm{det}}}
+   {N \cdot C_{\mathrm{det}}},
+\end{equation}
+and the success thresholds of \cref{sec:method-cost-model} apply to $\eta$: $\eta \ge 0.248$ success, $0.186 \le \eta < 0.248$ partial, $\eta < 0.186$ a negative result.
+
+% ------------------------------------------------------------
+
+% ------------------------------------------------------------
+
+\section{Baselines}
+\label{sec:method-baselines}
+
+The baselines are arranged as a ladder of allocation policies, each answering the question of where detector passes are spent. At the bottom sits \emph{whole-frame detection}, which runs the detector on the full frame at 640-px input in a single pass of 3.65 GFLOPs (hook-count); it is the accuracy floor for tiled methods to beat. The primary comparison is \emph{uniform tiling} (\sahi{}~\cite{sahi}), which visits all grid tiles at 256 px with boundary-aware merging; it is identical to \dat{} in detector, training, merging, and protocol, differing only in which tiles run. To establish the cost/accuracy position of a coarser grid, \emph{uniform tiling at 512 px} is added, corresponding to 7.8 tiles per image with 6.6\% empty. Finally, a \emph{detector-based coarse pass} in the style of ClusDet~\cite{clusdet} obtains its density estimate by running the detector itself on a downscaled frame, representing the expensive estimate that \dat{} exists to replace.
+
+Two further selection baselines are included by default, because they calibrate the difficulty of the selection task. Random-$K$ selects $K$ tiles uniformly at random at matched count, establishing what selection quality chance alone provides, whereas oracle-$K$ selects the $K$ tiles by ground-truth occupancy, establishing the ceiling of any selection policy at that count. The two bracket the achievable range: a \dat{} operating point that does not beat random-$K$ at equal cost is a selection failure, while one that matches oracle-$K$ leaves nothing for a better predictor to recover.
+
+% ------------------------------------------------------------
+
+% ------------------------------------------------------------
+
+\section{Evaluation Protocol}
+\label{sec:method-evaluation}
+
+The evaluation protocol fixes, before any experimental run, the data partitions, the metrics, the experimental procedure, and the decision thresholds by which the results are judged.
+Its role is to make the outcome of \dat{} falsifiable: a saving counts only if every number feeding it is produced under rules stated in advance.
+
+\subsection{Dataset Partitions and Metrics}
+
+All evaluation uses the VisDrone test-dev split (1{,}610 images, public labels), fixed in the protocol before any experimental run.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/data_splits.pdf}
+  \caption{VisDrone splits and their roles in this study.}
+  \label{fig:data-splits}
+\end{figure}
+
+The detector and the density network are trained on train; the selection threshold $\tau^{*}$ is solved on the validation split; the final evaluation runs on test-dev only, never used for tuning.
+
+Following the evaluation design of \cref{sec:method-evaluation}, six groups of metrics are reported, together covering accuracy, search behaviour, the density network's own task, error structure, and cost. Overall accuracy and its size profile come from AP, AP50, AP75, and size-stratified AP over the five AI-TOD bins; the search-task view is provided by recall at 0.5 and 1.0 false positives per image, class-agnostic. The density network's own performance is measured by occupied-tile recall and the coverage ceiling (\cref{sec:method-selection}), while error structure is characterised by a TIDE~\cite{tide} decomposition stratified by size bin and local density, addressing the first aim of the thesis. The cost view is captured by GFLOPs per frame and tiles per image, always including the density pass, and the recall--cost curve produced by sweeping the selection threshold constitutes the primary reporting format for \dat{} results.
+
+\subsection{Experimental Procedure}
+
+The procedure runs in a fixed order. Every unspecified field of the protocol is first filled and frozen, with the freeze date recorded, before the first real run. The uniform tiling baseline is then reproduced and subjected to an internal sanity check, in which the sliced-inference gain pattern should match that reported for the official SAHI implementation~\cite{sahi} on comparable detectors. Next, the density-network ablation (\cref{tab:method-backbones}) is evaluated on occupied-tile recall and GFLOPs against the detector coarse pass. Building on those results, \dat{} is evaluated end-to-end against the metrics above, with cost by \cref{eq:method-cost}, saving by \cref{eq:method-saving}, and the success thresholds of \cref{sec:method-cost-model}. Finally, latency is measured (batch 1, 50 warm-up, 200 timed iterations, same machine for every method); the Jetson Orin Nano measurement is a stretch objective, deferred and stated if unavailable.
+
+\subsection{Reporting Conventions and Decision Thresholds}
+
+Results are reported as curves rather than single points wherever a threshold trades recall against cost.
+
+Beyond the single operating point $\tau^{*}$ returned by the threshold solver (\cref{eq:method-solve-exact}), which serves as the anchor for a direct, like-for-like GFLOPs comparison against the uniform-tiling baseline, the evaluation protocol additionally sweeps the threshold over a full grid of candidate values.
+This sweep is essentially free: the density network is run once per frame, its density maps are cached, and re-deciding the tile selection at a new threshold involves only elementwise tensor comparisons on those cached maps plus bookkeeping, with no further network inference.
+
+The sweep serves two purposes.
+First, it supports a sensitivity analysis: the dependence of occupied-tile recall, object coverage, and cost on $\tau$ around $\tau^{*}$ characterises how fragile the chosen operating point is to distribution shift between splits.
+Second, it traces the continuous recall--cost trade-off curve, the Pareto front of the method, which is the primary reporting format for \dat{} results (\cref{sec:method-selection}).
+The solved point $\tau^{*}$ is reported as one marked point on this curve, situated at its constraint-satisfying extreme.
+
+Estimates are labelled as estimates and measured figures as measured.
+\Cref{tab:method-success} restates the verdict rules the results chapter will apply.
+
+\begin{table}[H]
+  \centering
+  \caption{Verdict rules, fixed in advance of any experiment.}
+  \label{tab:method-success}
+  \begin{tabularx}{\textwidth}{lX}
+    \toprule
+    Target & Verdict rule \\
+    \midrule
+    Density network & Success if occupied-tile recall $\ge 90$ \% and $C_{\mathrm{dens}} \le 2.9$ GFLOPs; accuracy without cost is a negative result \\
+    \dat{} & Success if $\eta \ge 24.8$ \% with AP and AR within 1.0 point of uniform tiling; partial if $18.6$--$24.8$ \%; below $18.6$ \% negative result \\
+    Baseline & Sanity check: the sliced-inference gain pattern matches the official SAHI implementation~\cite{sahi} on comparable detectors \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/backbone_recall_bars.pdf}
+  \caption{Occupied-tile recall at fixed skip rates per backbone (test-dev, 256-px tiles); colours identify backbones (GFLOPs in legend), grey numbers give the per-group spread.}
+  \label{fig:recall-cost-schematic}
+\end{figure}
+
+Every bar is measured: for each backbone, the threshold sweep on the full VisDrone test-dev split (1{,}610 images, 256-px tiles, overlap 0.2) fixes the skip rate, and the bar reports the occupied-tile recall attained there.
+Backbone choice matters most at mid skip: at skip $0.5$ the spread across backbones reaches 5.8 recall points, with EfficientNet-B0 strongest and the tiny CNNs weakest, while at skip $0.2$ the spread is below one point.
+Heavier backbones buy recall with a larger density pass (ResNet-18 costs 15.3 GFLOPs per frame against ShuffleNet's 0.25), so the deployment choice couples this figure with the GFLOPs labels in the legend.
+

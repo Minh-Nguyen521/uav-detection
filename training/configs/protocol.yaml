@@ -1,0 +1,126 @@
+# ============================================================================
+# Experimental protocol — frozen in advance of the first real run.
+#
+# This file is the single source of truth for every fixed parameter of the
+# study. It mirrors Appendix A (tab:app-parameters) of the thesis. Any change
+# requires bumping `version` below, recording the reason in the changelog,
+# and re-running the affected experiments.
+#
+# Pre-registered success criteria (stated before any experiment):
+#   S1  AP within +/- 1.0 point of uniform 512-px tiling (cost-matched)
+#   S2  Saving >= 2/3 of the empty-tile oracle bound (E = 37.2% on val
+#       256-px grid -> required saving 24.8%) while S1 holds
+#   S3  Occupied-tile recall >= 0.90 at the deployed threshold
+#   S4  Object recall >= 0.99 at the deployed threshold
+#   S5  Density-pass cost <= 10% of one detector pass
+# ============================================================================
+
+meta:
+  version: 1
+  frozen_before_runs: true
+  tuning_split: visdrone-val          # 548 images; NEVER test-dev
+  evaluation_split: visdrone-test-dev  # 1610 images; scoring only
+
+dataset:
+  primary: VisDrone2019-DET
+  transfer_probe: UAVDT-benchmark-M
+  grid:
+    tile_edge_px: 256                 # uniform grid for stats/solving
+    overlap: 0.2
+    formula: "step = round(tile*(1-overlap)); last tile snapped to edge"
+
+detector:                            # tile executor (baseline + DAT fine pass)
+  arch: yolov8s
+  input_size_px: 640
+  max_detections_per_tile: 300
+  score_threshold: 0.05
+  anchors: default                    # explicitly NOT tuned (fairness rule)
+  ignore_handling:
+    mode: mask                        # ignored regions painted black
+    min_visible_fraction: 0.35
+    empty_tile_keep_prob: 0.1         # during detector training
+  training:
+    epochs: 50
+    batch: 16
+    lr0: 0.01
+    lrf: 0.01
+    warmup_epochs: 3.0
+    patience: 0                       # fixed schedule; no early stop
+
+density_network:
+  deployed_arch: shufflenet          # x0.5, ImageNet-pretrained
+  objective: density                  # 2-channel: density + scale (not binary)
+  input_size_px: 512                  # whole frame, squashed (no aspect kept)
+  output_stride_px: 16                # 32x32 grid at 512^2
+  cell_size_px: 32                    # image-space cell definition
+  sigma_cells: 1.0                    # Gaussian splat width
+  scale_normaliser_px: 64
+  training:
+    epochs: 20
+    batch: 8
+    lr: 1.0e-3
+    weight_decay: 1.0e-4
+    scheduler: cosine
+    loss: mse_density + masked_mse_scale + count_penalty
+    count_weight: 0.01
+    loss_scale: 100
+  finetune: full (backbone + head)    # no frozen layers
+  budget:
+    gflops_ceiling: 2.86              # 10% of detector pass (28.6 GFLOPs)
+
+tile_selection:
+  threshold_tau: solved on visdrone-val (solve_threshold.py, exact scan)
+  solver_constraints:
+    min_occupied_tile_recall: 0.90
+    min_object_recall: 0.99
+    safety_margin: 0.05
+  dilation_cells: 2                   # 3x3 structuring element, 2 passes (64 px)
+  tile_sizes_px: [256, 384, 512]      # menu; chosen per region from Gs
+  target_effective_size_px: 32         # obj_px * input_size / tile >= 32
+  size_bias: 0.72
+  tile_overlap: 0.2
+  exploration_scan: disabled          # stretch option, off by default
+  max_tiles: 28                        # uniform-256 grid size (budget cap)
+
+merging:
+  strategy: boundary_aware
+  nms_iou_threshold: 0.5
+  stitch:
+    edge_margin_px: 2
+    align_ratio: 0.55
+    gap_px: 3
+    size_ratio: 3.0
+    require_different_tile: true
+    score: max                        # noisy-or measured worse; not used
+  fuse:
+    enabled: true
+    min_iou: 0.72
+  soft_nms: disabled                  # measured negative result
+  post_merge_cap: 2000
+
+cost_accounting:
+  method: gflops_hook_count           # device-independent primary metric
+  gflops_per_megapixel_reference: 8.9 # hook-count convention (see cost.py)
+  detector_pass_reference_gflops: 28.6 # vendor MAC count, YOLOv8s @ 640
+  density_pass_charged: always        # full-cost accounting; never hidden
+
+latency_measurement:
+  batch_size: 1
+  warmup_iterations: 50
+  timed_iterations: 200
+  same_machine_all_methods: true
+  devices:
+    desktop_gpu_reported: mps_pytorch          # supplementary, labelled as such
+    neural_engine_reported: apple_m2_coreml    # supplementary, labelled as such
+    embedded_stretch: jetson_orin_nano_fp16    # stretch objective; may be absent
+
+leak_protection:
+  test_dev_never_used_for: [threshold_solving, hyperparameter_choice, early_stopping]
+  audits: leak_audit.py            # AST scan + manifest provenance checks
+  manifests: every run records git sha, python version, args
+
+reporting:
+  primary_table_baseline: uniform_512   # cost-matched comparison
+  also_reported: [full_frame, uniform_256, dat_lean, dat_balanced, dat_safe]
+  ablations: [objective_binary, weighted_bce, soft_nms, noisy_or, backbones, executors]
+  negative_results: reported (soft-NMS, noisy-or) instead of omitted

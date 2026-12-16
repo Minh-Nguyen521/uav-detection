@@ -1,0 +1,64 @@
+{
+  "checkpoint": "training/models/yolov8/best.pt",
+  "split_dir": "/Users/minh/Code/Project/NienLuan/ChuyenNganh/training/data/VisDrone2019-DET-test-dev",
+  "images": 200,
+  "input_size": 640,
+  "tiles": [
+    512
+  ],
+  "overlap": 0.2,
+  "score_thresh": 0.05,
+  "detector_family": "ultralytics",
+  "max_det": 300,
+  "device": "mps",
+  "density_net": {
+    "arch": "shufflenet",
+    "objective": "density",
+    "gflops": 0.2531328,
+    "params_m": 0.053378,
+    "checkpoint": "training/models/shufflenet_density_in512_seed42/density_shufflenet_density_in512_seed42_best.pth"
+  },
+  "rows": [
+    {
+      "policy": "uniform-512",
+      "AP": 0.1829552479299839,
+      "AP50": 0.3310590071324283,
+      "AP_vt": 0.014905568230918705,
+      "AP_t": 0.0658395219483214,
+      "AP_s": 0.14723544333975702,
+      "AP_m": 0.2955250563733881,
+      "tiles/img": 9.81,
+      "MPx_in/img": 4.018176,
+      "GFLOPs/img": 35.761766400000006,
+      "ms/img": 371.08902814456087,
+      "coarse_share": 0.0,
+      "recall@0.1FPPI": 0.0014286788480336867,
+      "recall@0.5FPPI": 0.02090382735544026,
+      "recall@1.0FPPI": 0.07113316790736146,
+      "recall@IoU50": 0.6962177607338897,
+      "rel_cost": 1.0
+    },
+    {
+      "policy": "DATnet-balanced",
+      "AP": 0.18507368790988754,
+      "AP50": 0.3391962779001585,
+      "AP_vt": 0.018024693275616125,
+      "AP_t": 0.06537493755726649,
+      "AP_s": 0.1561157102013648,
+      "AP_m": 0.31031008741527294,
+      "tiles/img": 5.82,
+      "MPx_in/img": 2.412433,
+      "GFLOPs/img": 21.470653700000003,
+      "ms/img": 272.81512061053945,
+      "coarse_share": 0.011839085272005482,
+      "recall@0.1FPPI": 0.00045116174148432213,
+      "recall@0.5FPPI": 0.03519061583577713,
+      "recall@1.0FPPI": 0.1614407098278066,
+      "recall@IoU50": 0.685916234303331,
+      "rel_cost": 0.6003801227223496
+    }
+  ],
+  "git_sha": "acd55fcfd572ebc03bb4aa4e23ac0572b5f1d357",
+  "git_dirty": true,
+  "python": "3.13.1"
+}

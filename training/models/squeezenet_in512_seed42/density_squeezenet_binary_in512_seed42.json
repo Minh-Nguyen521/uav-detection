@@ -1,0 +1,172 @@
+{
+  "run": "density_squeezenet_binary_in512_seed42",
+  "arch": "squeezenet",
+  "objective": "binary",
+  "device": "mps",
+  "seed": 42,
+  "epochs": 20,
+  "batch_size": 8,
+  "lr": 0.001,
+  "spec": {
+    "input_size": 512,
+    "stride": 16,
+    "sigma_cells": 1.0,
+    "scale_norm": 64.0
+  },
+  "gflops": 2.886596992,
+  "params_m": 0.723009,
+  "detector_gflops": 28.6,
+  "tile": 256,
+  "overlap": 0.2,
+  "pretrained": true,
+  "smoke": false,
+  "history": [
+    {
+      "epoch": 0,
+      "loss": 0.5519796352009249,
+      "val_loss": 0.35811415768187976,
+      "seconds": 219.2586674587801,
+      "lr": 0.0009938441702975688
+    },
+    {
+      "epoch": 1,
+      "loss": 0.3762889395022422,
+      "val_loss": 0.3115084121624629,
+      "seconds": 198.47364058345556,
+      "lr": 0.0009755282581475768
+    },
+    {
+      "epoch": 2,
+      "loss": 0.33384548936255637,
+      "val_loss": 0.2761454221563063,
+      "seconds": 209.97541654203087,
+      "lr": 0.0009455032620941839
+    },
+    {
+      "epoch": 3,
+      "loss": 0.3120315220432612,
+      "val_loss": 0.24659149305544037,
+      "seconds": 221.85299408435822,
+      "lr": 0.0009045084971874737
+    },
+    {
+      "epoch": 4,
+      "loss": 0.29669121215384736,
+      "val_loss": 0.2746565119511839,
+      "seconds": 222.87916395813227,
+      "lr": 0.0008535533905932737
+    },
+    {
+      "epoch": 5,
+      "loss": 0.28348948496160165,
+      "val_loss": 0.2436685711145401,
+      "seconds": 239.41057679150254,
+      "lr": 0.0007938926261462366
+    },
+    {
+      "epoch": 6,
+      "loss": 0.27388068720495745,
+      "val_loss": 0.24521758482939954,
+      "seconds": 315.64367554243654,
+      "lr": 0.0007269952498697733
+    },
+    {
+      "epoch": 7,
+      "loss": 0.2642619710217595,
+      "val_loss": 0.23810631555059683,
+      "seconds": 398.0708972075954,
+      "lr": 0.0006545084971874737
+    },
+    {
+      "epoch": 8,
+      "loss": 0.2516232400543168,
+      "val_loss": 0.22214616662350253,
+      "seconds": 287.7614980004728,
+      "lr": 0.0005782172325201155
+    },
+    {
+      "epoch": 9,
+      "loss": 0.24230374668452,
+      "val_loss": 0.22620334551818128,
+      "seconds": 243.44876400008798,
+      "lr": 0.0005
+    },
+    {
+      "epoch": 10,
+      "loss": 0.23305633028667555,
+      "val_loss": 0.22310504716807517,
+      "seconds": 238.12168341688812,
+      "lr": 0.0004217827674798847
+    },
+    {
+      "epoch": 11,
+      "loss": 0.22141272157467487,
+      "val_loss": 0.21377790719270706,
+      "seconds": 243.7726975409314,
+      "lr": 0.00034549150281252633
+    },
+    {
+      "epoch": 12,
+      "loss": 0.2126096366859779,
+      "val_loss": 0.21635248134101648,
+      "seconds": 265.76534829102457,
+      "lr": 0.00027300475013022663
+    },
+    {
+      "epoch": 13,
+      "loss": 0.20109353346199865,
+      "val_loss": 0.2181488510923109,
+      "seconds": 298.0751384170726,
+      "lr": 0.00020610737385376348
+    },
+    {
+      "epoch": 14,
+      "loss": 0.19170532541347227,
+      "val_loss": 0.22022670939348746,
+      "seconds": 322.07020329032093,
+      "lr": 0.00014644660940672625
+    },
+    {
+      "epoch": 15,
+      "loss": 0.18178500438613268,
+      "val_loss": 0.2193729740338049,
+      "seconds": 350.9541212916374,
+      "lr": 9.549150281252631e-05
+    },
+    {
+      "epoch": 16,
+      "loss": 0.17417541892257402,
+      "val_loss": 0.23035015943257706,
+      "seconds": 377.4722717087716,
+      "lr": 5.4496737905816096e-05
+    },
+    {
+      "epoch": 17,
+      "loss": 0.16781749187684325,
+      "val_loss": 0.22892394370358923,
+      "seconds": 263.2545438744128,
+      "lr": 2.447174185242323e-05
+    },
+    {
+      "epoch": 18,
+      "loss": 0.16343149371509647,
+      "val_loss": 0.2261587104935577,
+      "seconds": 229.1443578749895,
+      "lr": 6.15582970243117e-06
+    },
+    {
+      "epoch": 19,
+      "loss": 0.16094758584450733,
+      "val_loss": 0.22944511257220004,
+      "seconds": 233.6063721673563,
+      "lr": 0.0
+    }
+  ],
+  "total_seconds": 5383.043565500528,
+  "checkpoint": "/Users/minh/Code/Project/NienLuan/ChuyenNganh/training/models/squeezenet_in512_seed42/density_squeezenet_binary_in512_seed42.pth",
+  "best_checkpoint": "/Users/minh/Code/Project/NienLuan/ChuyenNganh/training/models/squeezenet_in512_seed42/density_squeezenet_binary_in512_seed42_best.pth",
+  "next": "solve the deployed threshold with scripts/solve_threshold.py --checkpoint <best.pth>",
+  "git_sha": "acd55fcfd572ebc03bb4aa4e23ac0572b5f1d357",
+  "git_dirty": true,
+  "python": "3.14.7"
+}

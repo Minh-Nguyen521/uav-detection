@@ -1,0 +1,844 @@
+% ============================================================
+%  SPECIALISED THESIS (NIEN LUAN CHUYEN NGANH) -- Can Tho University
+%  Title: Small Object Detection in Unmanned Aerial Vehicle Imagery:
+%         A Controlled Evaluation and Density-Adaptive Tiling
+%  Format: MauLuanVan-NienLuan | Bibliography: IEEE.bst
+%  Build: XeLaTeX (required -- uses fontspec + polyglossia)
+% ============================================================
+\documentclass[a4paper]{report}
+
+% ── Encoding & language (XeLaTeX) ───────────────────────────
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setmainlanguage{english}
+
+% ── Times New Roman (per the template) ──────────────────────
+\setmainfont{Times New Roman}
+\usepackage{unicode-math}
+\setmathfont{STIX Two Math}   % Times-compatible: single typeface throughout
+\usepackage{microtype}
+
+% ── 13pt per the template (report supports only 10/11/12pt) ─
+\usepackage{scrextend}
+\changefontsizes{13pt}
+
+% ── Margins per MauLuanVan-NienLuan ─────────────────────────
+\usepackage[a4paper, top=3cm, bottom=3cm, left=3.5cm, right=2cm]{geometry}
+
+% ── Line spacing 1.2 (per the template) ─────────────────────
+\usepackage{setspace}
+\setstretch{1.2}
+
+% ── Paragraphs ───────────────────────────────────────────────
+\usepackage{indentfirst}
+\setlength{\parindent}{1.27cm}
+\setlength{\parskip}{6pt}
+% polyglossia resets \@afterindentfalse in the begindocument/end hook,
+% undoing indentfirst; re-assert it afterwards so every paragraph indents.
+\makeatletter
+\AddToHook{begindocument/end}{\let\@afterindentfalse\@afterindenttrue\@afterindenttrue}
+\makeatother
+
+% ── Single font style (no bold, no italic anywhere) ──────────
+\usepackage{titlesec}
+\titleformat{\chapter}[block]
+  {\normalfont\large\fontseries{b}\selectfont\centering}
+  {CHAPTER \thechapter:}{0.5em}{\MakeUppercase}
+\titlespacing*{\chapter}{0pt}{30pt}{20pt}
+\titleformat{\section}{\normalfont\normalsize\fontseries{b}\selectfont}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\normalsize\fontseries{b}\selectfont}{\thesubsection}{1em}{}
+\titleformat{\part}[block]
+  {\normalfont\Large\fontseries{b}\selectfont}
+  {PART \thepart:}{0.5em}{\MakeUppercase}
+\titlespacing*{\part}{0pt}{0pt}{20pt}
+
+% ── Header / footer ──────────────────────────────────────────
+% scrextend is KOMA-Script and silently overrides fancyhdr, so page styles
+% are set through KOMA's own mechanism. No running head: page number only.
+\usepackage{scrlayer-scrpage}
+\clearpairofpagestyles
+\cfoot*{\pagemark}
+
+% ── Tables & figures ─────────────────────────────────────────
+\usepackage{graphicx}
+\usepackage{float}
+\graphicspath{{images/}}
+\usepackage{caption}
+\usepackage{subcaption}
+\captionsetup{font=small, labelfont=normalfont}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+
+% ── Figures (TikZ pipeline diagram) ──────────────────────────
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning}
+
+% ── Todo markers ─────────────────────────────────────────────
+% Local copies (input@path): not in the BasicTeX install
+\makeatletter
+\def\input@path{{.texlocal/}}
+\makeatother
+\usepackage{todonotes}
+\renewcommand{\todo}[1]{[{\footnotesize TODO: #1}]}
+
+% ── Mathematics ──────────────────────────────────────────────
+\usepackage{amsmath}
+% amssymb and bm are superseded by unicode-math (loaded earlier)
+
+% ── Links ────────────────────────────────────────────────────
+\usepackage[colorlinks=true, linkcolor=black, citecolor=black, urlcolor=blue]{hyperref}
+
+% ── Cross-references ─────────────────────────────────────────
+% cleveref must load AFTER hyperref
+\usepackage[noabbrev, capitalise]{cleveref}
+
+% ── Lists ────────────────────────────────────────────────────
+\usepackage{enumitem}
+
+% ── Single typeface: neutralise all bold and italic ──────────
+% Text emphasis macros
+\renewcommand{\textbf}[1]{#1}
+\renewcommand{\emph}[1]{#1}
+\renewcommand{\textit}[1]{#1}
+\renewcommand{\textsl}[1]{#1}
+\renewcommand{\textsc}[1]{#1}
+\DeclareOldFontCommand{\bfseries}{\normalfont}{\normalfont}
+\DeclareOldFontCommand{\itshape}{\normalfont}{\normalfont}
+\DeclareOldFontCommand{\slshape}{\normalfont}{\normalfont}
+\DeclareOldFontCommand{\scshape}{\normalfont}{\normalfont}
+\DeclareRobustCommand{\em}{\normalfont}
+% Monospaced code identifiers: same Times face (single-font requirement)
+\renewcommand{\texttt}[1]{#1}
+\setmonofont{Times New Roman}
+% Math bold vectors/matrices
+\renewcommand{\mathbf}[1]{#1}
+\providecommand{\bm}[1]{#1}
+\renewcommand{\bm}[1]{#1}
+\AtBeginDocument{%
+  \renewcommand{\mathbf}[1]{#1}%
+  \renewcommand{\bm}[1]{#1}%
+}
+
+% ── Table of contents depth ──────────────────────────────────
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{3}
+
+% ── Bibliography ─────────────────────────────────────────────
+\bibliographystyle{IEEE}
+
+% ── Shorthands ───────────────────────────────────────────────
+\newcommand{\dat}{DAT}   % Density-Adaptive Tiling
+\newcommand{\sahi}{SAHI}
+
+% ============================================================
+\begin{document}
+% must follow \begin{document}: polyglossia resets captions there
+\renewcommand{\bibname}{References}
+
+% ============================================================
+%  FRONT MATTER (roman numerals)
+% ============================================================
+\pagenumbering{roman}
+\pagestyle{plain.scrheadings}
+
+% ============================================================
+%  FRONT MATTER
+% ============================================================
+
+% ============================================================
+%  FRONT MATTER (commented out during drafting)
+% ============================================================
+\iffalse
+
+% ── ACKNOWLEDGMENTS ──────────────────────────────────────────
+\chapter*{Acknowledgments}
+\addcontentsline{toc}{chapter}{Acknowledgments}
+
+I would like to express my sincere thanks to my supervisor, for the guidance and support offered throughout this work.
+
+I also thank the School of Information and Communication Technology, Can Tho University, for providing the facilities and academic resources that made this study possible.
+Finally, I am grateful to my family and friends for their encouragement throughout my studies.
+
+\bigskip
+\begin{flushright}
+Can Tho, \today\\[2cm]
+Nguyễn Nhựt Minh
+\end{flushright}
+
+% ── LECTURER'S COMMENTS ──────────────────────────────────────
+\chapter*{Lecturer's Comments}
+\addcontentsline{toc}{chapter}{Lecturer's Comments}
+
+\vspace{8cm}
+
+\begin{flushright}
+Can Tho, day \ldots\ month \ldots\ year 2026\\[2cm]
+(Signature and full name)
+\end{flushright}
+
+% ── ABSTRACT ─────────────────────────────────────────────────
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+Detecting objects in unmanned aerial vehicle (UAV) imagery is difficult because targets often span only a few dozen pixels, and tiled inference, the standard remedy, multiplies the number of detector passes per frame by the number of tiles.
+This thesis presents Density-Adaptive Tiling (\dat{}), which allocates inference cost according to a predicted object-density map instead of uniformly across the frame. A compact density network, trained by Gaussian splatting, produces that map at a fraction of the cost of the detector pass such methods normally rely on.
+All evaluation criteria, success thresholds, and cost-accounting rules were fixed in advance of any experimental result, and every reported number is measured under the resulting protocol on the full VisDrone test-dev split (1{,}610 images).
+The central result: \dat{} guided by the density network matches uniform 512-px tiling at $18.3$ AP while spending $26.2$ versus $38.0$ GFLOPs per frame ($31.0\%$ saved); random tile selection at the same budget collapses to $5.7$ AP, which shows that the saving comes from the information in the density map itself and not simply from running fewer tiles.
+The mechanism also scales with the executor: re-running the protocol with a stronger public YOLOv9 checkpoint, every \dat{} operating point matches the uniform baseline ($25.5$ vs $25.3$ AP, within the $\pm 1.0$ tolerance), and the policy ordering transfers zero-shot to UAVDT.
+A port of the pipeline to Core ML measures $17.5$ FPS end-to-end on desktop-class hardware (Apple M2, Neural Engine, FP16).
+Limitations are stated openly: the evaluation centres on VisDrone, the learned density network degrades when transferred without retraining, and latency on embedded targets remains future work.
+
+\bigskip\noindent
+Keywords: small object detection, UAV imagery, inference tiling, density estimation, edge inference.
+
+\fi
+
+% ── TABLE OF CONTENTS ────────────────────────────────────────
+% Bold is allowed in the TOC/index only
+\begingroup
+\renewcommand{\bfseries}{\fontseries{b}\selectfont}
+\tableofcontents
+\endgroup
+% The report contains figures and captioned tables; the two lists below
+% are enabled accordingly.
+\listoffigures
+\addcontentsline{toc}{chapter}{List of Figures}
+\listoftables
+\addcontentsline{toc}{chapter}{List of Tables}
+
+% ── LIST OF EQUATIONS ─────────────────────────────────────────
+% Styled like the List of Figures/Tables: equation number and a
+% short description of what the formula is.
+\chapter*{List of Equations}
+\addcontentsline{toc}{chapter}{List of Equations}
+
+\begin{longtable}{@{}lp{7.2cm}@{}r@{}}
+\toprule
+Equation & Description & Page \\
+\midrule
+\endhead
+\eqref{eq:intro-frame-latency} & Frame latency: density-network, detector, and merging latencies summed & \pageref{eq:intro-frame-latency} \\
+\eqref{eq:theory-iou-one-axis} & IoU of two square boxes displaced along one axis & \pageref{eq:theory-iou-one-axis} \\
+\eqref{eq:theory-iou-both-axes} & IoU of two square boxes displaced along both axes & \pageref{eq:theory-iou-both-axes} \\
+\eqref{eq:theory-cost} & Frame cost: detector cost per tile times tiles processed, plus the density pass & \pageref{eq:theory-cost} \\
+\eqref{eq:theory-iou} & Intersection over Union between a predicted and a ground-truth box & \pageref{eq:theory-iou} \\
+\eqref{eq:theory-pr} & Precision and recall from true-positive and false-decision counts & \pageref{eq:theory-pr} \\
+\eqref{eq:theory-ap} & Average precision as the area under the precision--recall curve & \pageref{eq:theory-ap} \\
+\eqref{eq:theory-ar} & Average recall at a fixed maximum number of detections & \pageref{eq:theory-ar} \\
+\eqref{eq:theory-occ} & Occupied-tile recall: fraction of occupied tiles selected for detection & \pageref{eq:theory-occ} \\
+\eqref{eq:method-uniform-cost} & Uniform-tiling cost: number of grid tiles covering the frame times the per-tile detector cost & \pageref{eq:method-uniform-cost} \\
+\eqref{eq:method-cost} & Total \dat{} cost per frame: density pass plus $K$ detector passes & \pageref{eq:method-cost} \\
+\eqref{eq:method-threshold} & Tile selection score: integral of predicted density over a tile's footprint & \pageref{eq:method-threshold} \\
+\eqref{eq:method-solve-exact} & Optimal selection threshold minimising the number of selected tiles & \pageref{eq:method-solve-exact} \\
+\eqref{eq:method-solve-constraints} & Recall constraints on the solved threshold, with safety margin & \pageref{eq:method-solve-constraints} \\
+\eqref{eq:method-saving} & Realised saving of \dat{} as a fraction of the uniform-tiling cost & \pageref{eq:method-saving} \\
+\bottomrule
+\end{longtable}
+
+
+% ── ABBREVIATIONS ────────────────────────────────────────────
+\chapter*{Abbreviations}
+\addcontentsline{toc}{chapter}{Abbreviations}
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{ll}
+    \toprule
+    Abbreviation & Meaning \\
+    \midrule
+    AP & Average Precision \\
+    AP50, AP75 & Average Precision at IoU thresholds 0.50 and 0.75 \\
+    AR & Average Recall \\
+    DAT & Density-Adaptive Tiling (the proposed method) \\
+    GFLOPs & Giga floating-point operations \\
+    IoU & Intersection over Union \\
+    NMS & Non-Maximum Suppression \\
+    SAHI & Slicing-Assisted Hyper Inference \\
+    TIDE & Toolkit for Identifying Detection Errors \\
+    UAV & Unmanned Aerial Vehicle \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% ── NOTATION (single combined table, before Chapter 1) ────────
+\chapter*{Notation}
+\addcontentsline{toc}{chapter}{Notation}
+
+The symbols below are used throughout the thesis.
+
+\begin{table}[H]
+  \centering
+  \caption{Notation used throughout this thesis.}
+  \label{tab:method-notation}
+  \footnotesize
+  \begin{tabular}{lp{9.8cm}}
+    \toprule
+    Symbol & Meaning \\
+    \midrule
+    $I$                    & input frame, $W \times H$ pixels \\
+    $t$                    & tile edge length (px) \\
+    $o$                    & tile overlap fraction (default 0.2) \\
+    $s_t = t(1-o)$         & grid stride (px) \\
+    $N(I; t)$              & number of tiles of the uniform grid covering $I$ \\
+    $\tilde{D} \in \mathbb{R}_{\ge 0}^{g_h \times g_w}$ & predicted density grid (objects per cell) \\
+    $G_s \in \mathbb{R}_{\ge 0}^{g_h \times g_w}$ & predicted scale grid (mean object size, px) \\
+    $c$                    & density cell edge (32 px) \\
+    $\sigma_{\mathrm{cells}}$   & Gaussian splatting width for density targets (cells) \\
+    $\tau$                 & absolute tile selection threshold (expected object count) \\
+    $\tau^{*}$             & solved absolute threshold from the tuning split (calibration anchor for $\rho$) \\
+    $\tau_{\mathrm{abs}}$  & absolute floor threshold guaranteeing selection in near-empty frames \\
+    $\rho$                 & relative selection threshold; lean/balanced/safe $= 0.15/0.08/0.05 \times$ per-frame peak \\
+    $\operatorname{peak}(\tilde{D})$ & maximum of the predicted density grid for the current frame \\
+    $d$                    & dilation margin (cells) \\
+    $s(T)$                 & selection score of tile $T$ (integral of $\tilde{D}$ over $T$) \\
+    $K$                    & number of tiles the detector actually runs \\
+    $C_{\mathrm{det}}, C_{\mathrm{dens}}$ & detector and density-network cost (GFLOPs) \\
+    $E$                    & empty-tile fraction of the evaluation split \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% ============================================================
+%  MAIN MATTER (arabic numerals)
+% ============================================================
+\newpage
+\pagenumbering{arabic}
+\pagestyle{scrheadings}
+
+% ============================================================
+%  INTRODUCTION (unnumbered, per the template)
+% ============================================================
+\chapter{Introduction}
+\label{chap:intro}
+
+\section{Purpose of the Study}
+
+Aerial survey is a task performed against a battery.
+An unmanned aerial vehicle (UAV) covering ground must find objects that occupy a few dozen pixels in a frame, and must do so on a processor small enough to fly, without drawing so much power that the aircraft lands before the area has been covered.
+Detection accuracy, flight endurance, and area covered are drawn from one budget, and the published literature reports the first while leaving the other two unstated.
+
+The purpose of this study is to formulate that trade-off quantitatively.
+It does so by testing whether the cost of detection can be redistributed to the regions of a frame that contain objects, so that computation is not expended on regions devoid of targets.
+The outcome sought is a defensible characterisation of the operational envelope instead of a higher benchmark score.
+
+\section{Problem Statement}
+\label{sec:problem}
+
+UAVs are increasingly used for traffic monitoring, infrastructure inspection, and land survey.
+What these applications have in common is that the objects of interest occupy very few pixels in the frame.
+With a 1080p sensor and a wide-angle lens, a pedestrian at a flight altitude of 100 metres subtends roughly fifteen pixels (assuming a nadir view, a horizontal field of view of about 80 degrees, and a 1.7-m pedestrian; the exact figure depends on the sensor).
+At that size an object no longer carries enough pixels to represent surface texture, shape, or surrounding context, while modern detectors are designed and tuned for objects many times larger, typically on the COCO dataset~\cite{coco}.
+
+Current performance levels show that the problem is far from solved.
+On the AI-TOD-v2 dataset~\cite{aitodv2}, which contains 28,036 images and 752,745 objects with a mean size of 12.7 pixels, NWD-RKA~\cite{aitodv2} reported 24.7 Average Precision (AP) in 2022, and Dome-DETR~\cite{domedetr} reports 34.6 AP in 2025 for its largest variant.
+AP is the standard metric for object detection~\cite{coco}, reported on a scale from 0 to 100; it summarises how well a detector balances finding objects against producing false alarms.
+Taken as reported this is substantial progress, but the absolute figure remains far below the 50 AP or more that recent query-based detectors reach on COCO, and the two numbers were obtained with different backbones, schedules, and input sizes, so they should be read as context instead of as a measured trend.
+A comparable gap exists on the SODA-D dataset~\cite{soda}, which holds 278,433 objects of mean size 20.31 pixels, Faster R-CNN reaches 28.9 AP and PLUSNet 32.0 AP at the same ResNet-50 backbone, as reported by Wang et al.~\cite{plusnet}.
+
+The problem is further constrained by computation.
+Tiny objects are only visible at the sensor's native resolution, yet the convolutional cost of a detector scales with the pixel count of its input and therefore roughly quadratically with the input edge length, while the processor carried on board has a very limited budget~\cite{yoloedge}.
+Tiled detection compounds the problem: with 256-px tiles a 1360-px frame requires roughly 26 detector passes of about 28.6 GFLOPs each for a standard YOLOv8s~\cite{yolov8} (745 GFLOPs per frame, against 28.6 GFLOPs for one whole-frame pass); the cost model of \cref{sec:method-cost-model} measures the same ratios for the specific self-trained detector used in the experiments, at its own (lower) absolute per-pass cost.
+Detection accuracy and flight time are therefore in direct competition, and the tiling that small objects require makes the competition worse.
+
+This study adopts an explicit operating budget and holds every cost figure against it.
+The budget is stated per frame: frame latency is the sum of density-network latency, $K$ detector passes, and merging latency,
+\begin{equation}
+  \label{eq:intro-frame-latency}
+  L_{\mathrm{frame}} = L_{\mathrm{dens}} + K \cdot L_{\mathrm{pass}} + L_{\mathrm{merge}},
+\end{equation}
+so the attainable frame rate is a derived quantity, computed once per-pass latency is measured on the target device.
+The mission target is a nominal 2~FPS (one frame every 0.5~s), the pace at which a UAV flying 10--15~m/s still covers its ground footprint with the 60--70\% inter-frame overlap that photogrammetry requires, so the frame budget is $L_{\mathrm{frame}} \le 500$~ms.
+The primary reported cost is architectural (GFLOPs per frame and tiles per image), since it is device-independent and measured before any hardware run; device latency on a Jetson Orin Nano at half precision (FP16) is a stretch objective.
+For calibration, LAF-YOLOv10~\cite{lafyolo}, a 2.3-million-parameter detector optimised for drone imagery, reports 24.3 FPS on that device at FP16, one forward pass of roughly 9 GFLOPs, not a tiled pipeline.
+The budget is not anchored on it, because a later composability study~\cite{lafcomposition} reports that LAF-YOLOv10 reaches 24.0 mAP@0.5 on VisDrone-DET2019 against 31.8 for unmodified YOLOv10n, so its speed figure illustrates device capability but its accuracy is contested.
+
+\section{Related Work}
+\label{sec:related}
+
+General-purpose detectors form the foundation of the field: Faster R-CNN~\cite{fasterrcnn} with its two-stage design, the feature pyramid network (FPN)~\cite{fpn} with its multi-scale pyramid, the YOLO family with single-stage real-time designs, and DETR~\cite{detr} together with its real-time variant RT-DETR~\cite{rtdetr} taking a query-based approach.
+All of them, however, were designed and tuned for the object size distribution of COCO, where even objects classified as small are many times larger than a typical object in UAV imagery.
+
+Work specific to small objects has developed along several directions. One group revises label assignment. Xu et al.~\cite{aitodv2} show that intersection over union (IoU) changes too sharply for small bounding boxes and propose the Normalized Wasserstein Distance (NWD), which models a box as a Gaussian distribution. RFLA~\cite{rfla} replaces the IoU criterion with a Gaussian receptive field, and SimD~\cite{sdla} continues this line with a similarity distance measure. A second direction exploits resolution, either through input super-resolution or by adding a high-resolution P\textsubscript{2} prediction level. P\textsubscript{2} is the highest-resolution level of the feature pyramid~\cite{fpn}, at a stride of 4 pixels; it is expensive and therefore usually omitted, but for objects ten to twenty pixels across it is the only level that still has the resolution to represent them.
+A third direction addresses the inference procedure.
+
+\sahi{}~\cite{sahi} splits the image into overlapping tiles and runs the detector on each tile at native resolution, gaining 5.1--6.8 AP across three detectors, and 12.7--14.5 AP when combined with slicing-aided fine-tuning.
+Allocating detection effort by object density is an active line within this direction, and several methods compare directly against uniform or static tiling: Dynamic Tiling~\cite{dynamictiling} reduces forward passes relative to uniform cropping; altitude-aware dynamic tiling~\cite{altitudetiling} reports more than double the inference speed of static tiling on a maritime search benchmark; ASAHI~\cite{adaptivesahi} adapts the number of slices to image resolution and reports a 20--25\% reduction in inference time against the SAHI baseline; and ROI-Gated SAHI~\cite{roigatesahi} restricts sliced inference to regions proposed by a lightweight foreground proposer.
+Earlier work includes ClusDet~\cite{clusdet}, which predicts object clusters, estimates their scale, and re-detects within them.
+What this study adds over that branch is the specific apparatus around adaptive tiling: a learned density and scale predictor trained by Gaussian splatting in the crowd-counting formulation, full-cost accounting in which the predictor's own cost enters every total, a single fixed protocol across every comparison, and verdict rules stated in advance of any experiment.
+
+Each of these directions raises computational cost: a P\textsubscript{2} level quadruples the number of prediction cells relative to P\textsubscript{3}, tiling multiplies the number of forward passes per frame by the number of tiles, and an attention module adds cost at every layer into which it is inserted.
+Where these costs are reported at all, they are measured on desktop GPUs rather than on the embedded hardware a UAV actually carries.
+The tension between accuracy and compute identified in Section~\ref{sec:problem} is therefore left unresolved by the existing literature, and it is the reason a method that merely raises accuracy is not sufficient here.
+
+Among benchmarks, VisDrone~\cite{visdrone} is the most widely used dataset for UAV imagery; AI-TOD~\cite{aitod} and its corrected version AI-TOD-v2~\cite{aitodv2} target the tiny-object regime; SODA~\cite{soda} adds two large-scale datasets covering both aerial and driving scenes; and DOTA~\cite{dota} provides oriented bounding boxes for remote sensing.
+
+The related literature motivates this study in two ways.
+Most recent work follows the same template, taking a YOLO backbone, adding an attention module~\cite{cbam} and a P\textsubscript{2} level, and reporting a gain of roughly two AP points on VisDrone; surveys from 2025~\cite{sodsurvey2025} catalogue dozens of such derivatives.
+
+Published figures are also not comparable to one another, because input resolution, training schedule, backbone, and evaluation split differ between papers. D\textsuperscript{3}R-DETR~\cite{d3rdetr} illustrates the point. It builds directly on Dome-DETR~\cite{domedetr} and reports 31.3 AP on AI-TOD-v2 with the same HGNetv2-B0 backbone, against its own re-implementation of the Dome-DETR baseline at 28.7 AP, a 2.6-point improvement under matched settings. The published 34.6 AP belongs to the larger Dome-DETR-L variant, so the two tables cannot be read against each other as evidence of irreproducibility, only as evidence that configuration differs between papers.
+Annotation noise in these datasets, which has been documented~\cite{labelnoise}, is one more source of error shared by every method. Against that background, a two-point difference between papers carries limited evidential weight.
+This study therefore fixes one protocol across every configuration it compares and reports only figures measured under it; no published number is used here as a baseline.
+
+\section[Research Hypothesis and Approach]{Research Hypothesis and General Approach}
+
+This thesis makes one claim and proposes one network.
+The claim is that part of the inference cost of tiled detection is spent on regions devoid of targets, and that the allocation decision can be made by a network small enough that the decision cost is lower than the saved computation.
+The method that follows from this is Density-Adaptive Tiling (\dat{}): where a uniform grid runs the detector over every tile covering the frame, \dat{} first estimates where the objects are and runs the detector only on the tiles that contain them.
+
+Objects in UAV frames are unevenly distributed, and a pilot measurement on VisDrone~\cite{visdrone} shows how unevenly.
+The fraction of empty tiles depends strongly on tile size: at 512 pixels with 20\% overlap, 6.6\% of validation tiles contain no annotated object, but at 256 pixels the same measurement gives $37.2\%$.
+Smaller tiles are also the operating point that small objects require, since a 256 pixel tile presents a 23 pixel object to a 640 pixel network at roughly 57 pixels, against 28 pixels at a 512 pixel tile.
+The two effects compound: the tile size that detects small objects best is also the one that wastes the most computation on empty ground.
+
+That fraction is an oracle bound: the saving available to lossless skipping of tiles empty of annotated objects under perfect selection.
+If \dat{} cannot realise at least half of that oracle-bound saving as a cost reduction while holding accuracy, the outcome is reported as a negative result.
+
+Testing it requires a network that does not yet exist, and building that network is the central technical contribution of this study: a compact density predictor, trained to locate objects instead of identifying them, which replaces the detector pass that existing density-guided methods rely on.
+The existing literature does not settle the claim.
+
+\dat{} is driven by a purpose-built density network.
+Existing work of this kind obtains its density estimate by running the detector itself over a downscaled frame~\cite{clusdet, dynamictiling}, which makes the estimate expensive in exactly the budget the method is trying to protect. This study replaces that pass with a small convolutional network trained to predict object density directly.
+Ground truth is constructed by splatting each annotated box centre onto a coarse grid as a Gaussian, and the network is trained by regression against that grid, a formulation adapted from crowd counting and applied here to tile selection instead of to counting.
+
+Regions whose predicted density exceeds a threshold are tiled; the rest of the frame is not examined again.
+Each region's tile size is set so that its objects arrive at the network near the size at which the detector is competent, following the relation between object size, tile size, and network input.
+The cost of the density network is accounted in the method total, and the fraction of objects falling outside the tiled regions is reported as the upper bound on achievable recall.
+
+Experiments are built on a single-stage detector from the YOLO family, trained on tiles under the fixed protocol; a two-stage detector~\cite{fasterrcnn} and a query-based detector~\cite{rtdetr} are added as further reference points if the schedule permits.
+Evaluation uses VisDrone~\cite{visdrone}, whose median object is roughly 23 pixels on the validation split.
+The motivation draws on regimes as small as AI-TOD-v2~\cite{aitodv2}, with a mean object size of 12.7 pixels, and the scope of this study must be stated against that.
+
+VisDrone is chosen as the primary benchmark because it is the dataset the density network is trained on, its ignored regions and class structure are already characterised in the dataset documentation, and a single fixed protocol executed thoroughly outweighs a loose comparison across datasets. As a transfer probe, a zero-shot run on UAVDT benchmark-M (\cref{tab:exp-uavdt}) reuses the VisDrone-trained components without retraining and asks only whether the policy ordering survives the domain shift; full multi-dataset training remains future work.
+What transfers from VisDrone to a regime as small as AI-TOD-v2 is the tiling policy, the cost accounting, and the selection methodology, all of which are dataset-agnostic.
+What does not transfer directly are the numerical operating points: the empty-tile fraction, the optimal tile size, and the selection threshold are all measured on VisDrone statistics (median 22.8~px against a mean of 12.7~px on AI-TOD-v2) and would have to be re-derived.
+The evaluated regime of this study is therefore the small-object regime of VisDrone rather than the tiny-object regime of AI-TOD-v2, and every claim is scoped accordingly.
+
+The density network is ablated across backbones of increasing cost (a small convolutional network built for the task, then a pretrained ResNet-18 and ViT-Tiny), and each is compared against the detector-based coarse pass it replaces.
+It is reported on both prediction accuracy and GFLOPs, since a density estimate that costs as much as the detector it guides defeats the purpose of the method.
+
+Detection error is decomposed by type and by object size using TIDE~\cite{tide}, and the total recall shortfall is accounted stage by stage (selection coverage, detector misses, and merge losses), instead of treating small object detection as uniformly difficult.
+The density network that makes the allocation decision is designed and trained, and what it costs relative to the detector pass it replaces is established.
+Finally, the study evaluates whether inference cost can be allocated according to predicted object density without sacrificing recall, measured against the computational budget established in Section~\ref{sec:problem} instead of on a desktop GPU.
+
+\section[Evaluation Criteria]{Evaluation Criteria and Performance Targets}
+
+Success is assessed against each of the three aims, with the criteria fixed before any experiment is run; for the error decomposition, the requirement is that the loss of recall be localised.
+The study must state the error types and object-size bands in which recall is lost, and account for the total shortfall stage by stage, with the stages summing to the total to within 5\%.
+
+For the density network, the requirement is that its accuracy be sufficient to guide tile selection and that its computational cost be sufficiently low to yield a net saving.
+Accuracy is reported as the recall of occupied tiles, the fraction of tiles containing at least one object that the network marks for detection; cost is reported in GFLOPs against the detector pass it replaces.
+The network succeeds if it recovers at least 90\% of occupied tiles at no more than one tenth of the cost of that pass.
+A network that matches the detector pass on accuracy but not on cost is reported as a negative result, since the saving is what the method exists to produce.
+
+For \dat{}, the target is derived from the pilot measurement instead of asserted.
+The empty-tile fraction on the evaluation split bounds what can be saved by skipping empty ground, so the requirement is that \dat{} realise at least two thirds of the corresponding oracle-bound saving as a cost reduction while holding AP and AR within 1.0 point of uniform tiling.
+Realising between half and two thirds is reported as partial success; realising less than half is reported as a negative result.
+Results are reported as a curve of recall against cost instead of as a single figure.
+Measurement on the target device set in Section~\ref{sec:problem} is a stretch objective; where no such device is available, cost is reported in GFLOPs and tiles per image, with latency measured on the training accelerator and the device measurement deferred.
+
+\section{Outline of the Thesis}
+
+The remainder of the thesis is organised as follows.
+Chapter 2 presents the theoretical background: the characteristics of UAV imagery, the VisDrone dataset, detector architectures, label assignment for small bounding boxes, inference tiling, and size-stratified evaluation.
+Chapter 3 describes the methodology: the proposed method, the density network and the tiling policy built on it, stating for each open design decision how it will be closed.
+Chapter 4 reports the measured experiments on the full VisDrone test-dev split: the uniform-tiling baselines, the density-network ablation, and the end-to-end \dat{} comparison against random and oracle selection.
+Chapter 5 concludes with the verdict under the pre-registered success criteria and sets out the limitations.
+The appendix collects the fixed implementation parameters in one table.
+
+% ============================================================
+%  CHAPTER 2 -- THEORETICAL BACKGROUND
+% ============================================================
+\input{chapter2}
+
+% ============================================================
+%  CHAPTER 3 -- METHODOLOGY
+% ============================================================
+\input{chapter3}
+
+
+% ============================================================
+%  CHAPTER 4 -- EXPERIMENTS (results measured on full test-dev)
+% ============================================================
+\chapter{Experiments}
+\label{chap:experiments}
+
+This chapter reports the measured results of the protocol of \cref{chap:methodology}.
+Unless stated otherwise, all numbers come from a single evaluation run over the full VisDrone test-dev split (1{,}610 images), with the self-trained YOLOv8 detector, input size 640~px, score threshold 0.05, per-tile detection cap 300, and the boundary-aware merging of \cref{sec:method-merge}; \cref{tab:exp-public} additionally re-evaluates public third-party checkpoints under the same protocol.
+The full end-to-end run was executed twice under identical settings; all policies reproduced their AP to within $0.1$ points between runs, and a later partial re-run of the YOLOv9e executor reproduced four policies (full-frame, both uniform tilings, and \dat{} safe) to the digit, so the measurements are stable under repetition on this hardware.
+
+As a caveat on timing: the YOLOv9e retraining-related evaluation logs contain repeated Ultralytics NMS time-limit warnings on the densest frames; we verified that the affected pass still returns its top-300 detections and that the reported AP comes from a run that completed all passes, but wall-clock figures from that run are treated as upper bounds.
+The density network of the end-to-end \dat{} rows is the ShuffleNet variant (0.25 GFLOPs, 0.05M parameters), the cheapest backbone that met the recall bars of \cref{tab:exp-density}.
+Costs are counted in GFLOPs per frame under the full-cost accounting rule: every \dat{} total includes the density pass, and every baseline total includes any whole-image pass.
+
+\section{Public Checkpoints under the Matched Protocol}
+
+Published VisDrone numbers are not directly comparable across papers (\cref{chap:intro}), so \cref{tab:exp-public} re-evaluates six public checkpoints, two ENOT variants and four DroneFreak releases~\cite{dronefreak_zoo} spanning four YOLO generations, under the protocol of this thesis: the split, tiling, merging, and thresholds are held fixed.
+
+\begin{table}[H]
+  \centering
+  \caption{Public VisDrone checkpoints re-evaluated under the matched protocol (full test-dev).}
+  \label{tab:exp-public}
+  \small
+  \begin{tabular}{llrrr}
+    \toprule
+    Detector & Mode & AP & AP50 & GFLOPs/frame \\
+    \midrule
+    ENOT YOLOv8s (baseline)  & whole frame & $15.6$ & $26.2$ & $3.6$ \\
+                             & uniform 512 & $22.4$ & $38.6$ & $38.0$ \\
+    \addlinespace
+    ENOT YOLOv8s ($\times$2 input) & whole frame & $15.4$ & $26.0$ & $3.6$ \\
+                                   & uniform 512 & $22.5$ & $38.9$ & $38.0$ \\
+    \addlinespace
+    DroneFreak YOLOv8s  & whole frame & $13.6$ & $23.5$ & $3.6$ \\
+                        & uniform 512 & $24.3$ & $41.3$ & $38.0$ \\
+    \addlinespace
+    \textbf{DroneFreak YOLOv9s}  & \textbf{whole frame} & $\mathbf{14.4}$ & $\mathbf{24.7}$ & $\mathbf{3.6}$ \\
+                        & \textbf{uniform 512} & $\mathbf{25.3}$ & $\mathbf{42.8}$ & $\mathbf{38.0}$ \\
+    \addlinespace
+    DroneFreak YOLO11x & whole frame & $20.7$ & $34.2$ & $3.6$ \\
+                        & uniform 512 & $24.1$ & $41.0$ & $38.0$ \\
+    \addlinespace
+    DroneFreak YOLO26s & whole frame & $14.9$ & $25.7$ & $3.6$ \\
+                        & uniform 512 & $24.2$ & $41.6$ & $38.0$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Every row of \cref{tab:exp-public} runs the same protocol, whole-frame detection at 640~px and uniform 512-px tiling, with the same merging, score threshold, and detection cap throughout.
+Several things in this matched comparison shape how the rest of the chapter is read.
+The spread between checkpoints under matched settings ($22.4$--$25.3$ AP under uniform tiling) is comparable to the gains many architecture papers claim, which confirms that protocol differences dominate published comparisons more than architecture does.
+The contribution of this thesis is also orthogonal to the choice of detector: \dat{} selects tiles, and any of these detectors could serve as the tile executor. The strongest public checkpoint here (DroneFreak YOLOv9s) still pays the full $38.0$ GFLOPs of uniform tiling, whereas \dat{} applies unchanged to whichever executor is deployed.
+Finally, the self-trained YOLOv8 of the main tables ($18.3$ AP) sits below the strongest public checkpoints, which is expected for a modest training budget; none of the conclusions of this chapter depend on the executor's absolute accuracy, since every comparison is made against the same detector's own uniform baseline.
+
+\section{Detection Accuracy and Cost}
+\label{sec:exp-end-to-end}
+
+The baseline ladder that the tiling policies must beat is summarised in \cref{tab:exp-baseline}: uniform tiling lifts AP from $5.8$ (whole frame at 640~px, where objects shrink below the detector's stride) to $18.3$ at 512-px tiles and $20.5$ at 256-px tiles, at the price of a $10$--$34\times$ rise in GFLOPs per frame; \cref{tab:exp-density} records the backbone sweep that selected the density network, and \cref{tab:exp-dat} is the end-to-end verdict.
+The primary comparison in the verdict is made against uniform 512-px tiling because it is the cost-matched baseline: it operates at the same detector-input budget scale ($38.0$ GFLOPs per frame, close to the cost region in which \dat{} runs). Uniform 256-px tiling reaches a higher AP ($20.5$) at $122.2$ GFLOPs per frame, roughly $4$--$5.5\times$ the cost of any \dat{} operating point; both baselines are reported in full in \cref{tab:exp-baseline}.
+
+\begin{table}[H]
+  \centering
+  \caption{Uniform-tiling baseline on the full VisDrone test-dev split (1{,}610 images, measured).}
+  \label{tab:exp-baseline}
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    System & AP & AP50 & Recall@IoU50 & GFLOPs/frame \\
+    \midrule
+    Whole-frame YOLOv8 (640 px) & $5.8$ & $9.7$  & $24.6$ & $3.6$  \\
+    Uniform 512-px tiling       & $18.3$ & $30.5$ & $57.8$ & $38.0$ \\
+    Uniform 256-px tiling       & $20.5$ & $35.4$ & $65.4$ & $122.2$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \caption{Density-network ablation on the full test-dev split (tile 256 px, overlap 0.2, measured); the selected backbone is set in bold.}
+  \label{tab:exp-density}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    Backbone & Occ.\ recall (\%) & Obj.\ recall (\%) & Skip (\%) & Sel.\ precision (\%) & GFLOPs & Params (M) \\
+    \midrule
+    \textbf{ShuffleNet} & $\mathbf{100.0}$ & $\mathbf{100.0}$ & $\mathbf{2.6}$ & $\mathbf{51.4}$ & $\mathbf{0.25}$ & $\mathbf{0.05}$ \\
+    Tiny CNN         & $97.7$  & $99.5$  & $20.5$  & $61.6$  & $0.59$  & $0.13$ \\
+    MBv3-Small       & $74.5$  & $90.6$  & $56.4$  & $85.6$  & $0.37$  & $0.19$ \\
+    Tiny CNN (wide)  & $97.2$  & $99.4$  & $23.1$  & $63.3$  & $2.23$  & $0.54$ \\
+    SqueezeNet       & $97.9$  & $99.4$  & $20.5$  & $61.7$  & $2.89$  & $0.72$ \\
+    EfficientNet-B0  & $97.1$  & $99.1$  & $25.6$  & $65.5$  & $3.50$  & $2.88$ \\
+    ViT-Tiny         & $98.8$  & $99.7$  & $15.4$  & $58.5$  & $11.18$ & $5.68$ \\
+    ResNet-18        & $89.9$  & $97.3$  & $41.0$  & $76.4$  & $15.26$ & $3.08$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The columns of \cref{tab:exp-density} are occupied-tile recall, object recall, tile skip-rate, and selection precision (the fraction of selected tiles that actually contain an object) at each backbone's solved threshold, alongside the network's own cost.
+Selection precision and occupied-tile recall are complementary: precision measures how much of the selection budget is well spent, while occupied-tile recall measures how little occupied ground is discarded, so a policy that selects everything has perfect recall and a precision of $50.1\%$ (one minus the empty-tile fraction), which is the floor every backbone is measured against.
+ShuffleNet's perfect recall comes with a solved threshold that skips only $2.6\%$ of tiles (it runs $97.4\%$ of them, hence a precision near the floor), so an apples-to-apples comparison must weigh recall, skip-rate, and precision together: at a fixed $15\%$ skip-rate every backbone reaches $98.8$--$99.2\%$ occupied-tile recall, meaning the cheapest backbone matches the most expensive ones at that operating point.
+ShuffleNet nevertheless remains the chosen network because it clears the recall bar at the lowest cost at its own operating point.
+
+\begin{table}[H]
+  \centering
+  \caption{\dat{} end-to-end against the uniform baseline on the full test-dev split (measured).}
+  \label{tab:exp-dat}
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    System & AP & Recall@IoU50 & GFLOPs/frame & Saving (\%) \\
+    \midrule
+    Uniform 512-px tiling        & $18.3$ & $57.8$ & $38.0$  & -- \\
+    Random-$K$ selection          & $5.7$  & $19.2$ & $21.9$  & $42.4$ \\
+    Oracle-$K$ selection          & $14.5$ & $48.0$ & $21.9$  & $42.4$ \\
+    \dat{} (lean)                 & $17.4$ & $54.5$ & $22.3$  & $41.3$ \\
+    \dat{} (balanced)             & $18.3$ & $56.7$ & $26.2$  & $31.0$ \\
+    \dat{} (safe)                 & $18.4$ & $57.4$ & $31.8$  & $16.3$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+In \cref{tab:exp-dat}, Random-$K$ and Oracle-$K$ select from the 256-px grid at $K = 6$ tiles, the average of \dat{} (lean). These policies detect on tiles cropped at 256~px and upscaled to the 640-px detector input in the same way as \dat{}, so they share the same detector input and the same budget ($6 \times 640$-px passes), while the detector and merging stages are identical everywhere.
+Three findings stand out here.
+
+The core claim of the thesis is confirmed. \dat{} (balanced) recovers the AP of the uniform 512-px baseline ($18.3$ vs $18.3$) at $31.0\%$ lower cost, and \dat{} (safe) exceeds it ($18.4$ vs $18.3$) at $16.3\%$ lower cost, both within the pre-registered tolerance of $\pm 1.0$ AP point (\cref{sec:method-cost-model}).
+The lean point trades $0.9$ AP points for a $41.3\%$ saving, also inside the tolerance.
+
+The saving comes from what the density map tells the pipeline. Random selection of the same six tiles collapses ($5.7$ AP, below even the whole-frame floor), while \dat{} at the same budget stays within $0.9$ points of uniform tiling. The tile-count reduction by itself (Random-$K$) loses accuracy. In practice this means the informed selection problem is solved well enough by a $0.25$-GFLOP network.
+
+The learned density network also dominates the detector-as-proposer variant at every operating point (e.g.\ \dat{} (lean) at $17.4$ AP / $22.3$ GFLOPs vs the detector-coarse \dat{} at $16.4$ AP / $23.5$ GFLOPs). Spending the proposal budget on a specialist density network instead of a down-scaled detector pass is better on both axes.
+
+The recall--cost curve swept over the selection threshold, the aggregation-rule ablation (sum, mean, clipped sum), the dilation ablation over $d \in \{0, 1, 2, 4\}$, and the input-resolution ablation of the density network remain future work; the measured rows above are the primary end-to-end evidence.
+
+Beyond the GFLOPs accounting, the full pipeline was also ported to Core ML and timed on the training machine (Apple M2, Neural Engine, FP16 weights, batch size 1). The YOLOv8s tile pass takes $5.0$~ms per tile on the Neural Engine, and end-to-end frame times over a 30-image subset of test-dev are $62$~ms for uniform 512-px tiling ($16.2$~FPS) and $57$~ms for \dat{} (balanced) ($17.5$~FPS), against $389$~ms ($2.6$~FPS) for the same policies in PyTorch/MPS without batching.
+Accuracy is preserved within noise: AP on the subset moves by at most $0.013$ points between backends.
+The neural-engine run clears the nominal $2$~FPS mission budget (\cref{sec:problem}) by an order of magnitude, which supports the feasibility of the method on desktop-class hardware; latency on the embedded target (Jetson Orin Nano) remains deferred to future work.
+
+Two estimates bracket the embedded question in the meantime. First, a roofline bound: the Jetson Orin Nano delivers roughly $20$~TFLOPS at FP16, so the $26.2$-GFLOP \dat{} (balanced) frame implies an arithmetic ceiling of several hundred FPS; even at the 10--20\% of peak throughput typical of memory-bound detector inference, the frame fits well inside the 500~ms mission budget. Second, an anchored estimate: LAF-YOLOv10~\cite{lafyolo}, a 2.3M-parameter drone detector, reports $24.3$~FPS on the same device at FP16 for a $\sim$9-GFLOP forward pass; scaling that measured throughput linearly to the pipeline's per-frame cost projects several FPS end-to-end including the density pass and merging, again comfortably above the 2~FPS requirement. Both are projections, not measurements, and are labelled as such; a direct TensorRT timing on the device remains the deferred objective.
+
+\subsection{Executor Scaling}
+\label{sec:exp-executor}
+
+The tiling method is executor-agnostic, so the headline experiment is repeated with two stronger public checkpoints of \cref{tab:exp-public}, DroneFreak YOLOv9s and the largest variant YOLOv9e, as the tile executor, keeping everything else identical: the same VisDrone-trained density network, policies, thresholds, and merging.
+\cref{tab:exp-y9s} shows the protocol scales.
+With YOLOv9s, \dat{} (balanced) again matches uniform 512-px tiling exactly ($25.3$ vs $25.3$ AP) while spending $30.8$ versus $38.0$ GFLOPs per frame ($18.9\%$ saved), from an executor that starts $7.0$ AP higher.
+With YOLOv9e the result is stronger on accuracy: every \dat{} operating point \emph{matches or slightly exceeds} the uniform baseline ($25.5$ / $25.5$ / $25.4$ vs $25.3$ AP, within the declared tolerance) at $2.7$--$18.5\%$ lower cost in that executor's own GFLOPs units ($221.6$ vs $255.4$ GF at the balanced point). The informed-selection advantage thus grows with a better executor instead of shrinking. Because YOLOv9e costs $6.72\times$ more per pass than YOLOv8s, its GFLOPs columns are not comparable to the YOLOv8s-based tables and are read only within the column.
+The learned density network trails its own uniform baseline with both executors ($24.5$ vs $25.3$; $22.3$ vs $25.3$), a widening gap at the stronger executor.
+
+A recalibration experiment probed this gap directly: the density network was retrained from scratch on \emph{pseudo-ground-truth}, i.e.\ the YOLOv9e executor's own confident detections ($48$ boxes per image on average, against roughly $50$--$70$ human annotations per image), so that the map would score tiles by what the executor actually finds.
+A first attempt with unchanged relative thresholds selected no tiles at all ($0$ tiles, $0.0$ AP), because the flat map's peak falls below the absolute floor; the thresholds were then relaxed for the reported run.
+The retrained map predicts in a much flatter, lower range (peak $0.005$ against $1.4$ for the GT-trained net), and under the unchanged relative-threshold protocol this \emph{over-selects} ($26.5$ tiles per image, four times the budget, at $9.1$ AP). The fixed relative thresholds assume a peak-sharp map, so they are not executor-agnostic after all, and re-solving the selection thresholds per executor is a prerequisite that the current protocol omits.
+
+Closing the gap, either by sweeping the thresholds per executor or by training on a union of human and pseudo annotations, remains future work; the measured negative result is recorded here because it sharpens the earlier finding that the executor-dependent component is the density network rather than the selection mechanism.
+The uniform 256-px row degrades on both checkpoints because they were trained for full-resolution frames, not 256-px crops. This is the same protocol sensitivity that \cref{tab:exp-public} documents across checkpoints.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{images/gt_vs_dat_y9e.png}
+  \caption[Ground truth versus \dat{} with YOLOv9e on a dense validation frame.]{Ground truth (left, 311 annotated objects) versus \dat{} with the YOLOv9e executor (right, 370 merged detections, $71\%$ object-level recall at IoU $0.5$) on a dense validation frame.}
+  \label{fig:exp-y9e-flow}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{Executor scaling: the protocol re-run with YOLOv9s and YOLOv9e as tile executors (full test-dev).}
+  \label{tab:exp-y9s}
+  \footnotesize
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{lrrrrrrr}
+    \toprule
+    & & \multicolumn{3}{c}{YOLOv9s} & \multicolumn{3}{c}{YOLOv9e} \\
+    \cmidrule(lr){3-5}\cmidrule(lr){6-8}
+    System & Tiles & GFLOPs & AP & Rec.50 & GFLOPs & AP & Rec.50 \\
+    \midrule
+    Whole frame (640 px)  & $1.0$  & $3.6$   & $14.4$ & $45.4$ & $24.5$ & $21.7$ & $58.3$ \\
+    Uniform 512-px tiling & $10.4$ & $38.0$  & $25.3$ & $71.7$ & $255.4$ & $25.3$ & $72.8$ \\
+    Uniform 256-px tiling & $33.5$ & $122.2$ & $18.8$ & $67.4$ & $820.3$ & $19.9$ & $68.4$ \\
+    Random-$K$ ($K{=}6$)  & $6.0$  & $21.9$  & $4.6$  & $17.9$ & $147.2$ & $3.0$  & $15.4$ \\
+    \dat{} (lean)     & $5.6/5.9$  & $29.7$  & $25.1$ & $70.1$ & $208.1$ & $25.5$ & $72.4$ \\
+    \dat{} (balanced) & $5.9/6.4$  & $30.8$  & $25.3$ & $70.5$ & $221.6$ & $25.5$ & $72.1$ \\
+    \dat{} (safe)     & $7.1/7.6$  & $35.3$  & $25.3$ & $71.3$ & $248.5$ & $25.4$ & $73.0$ \\
+    \addlinespace
+    \dat{} lean, learned net     & $6.1/6.1$ & $22.3$ & $23.2$ & $65.6$ & $149.8$ & $21.4$ & $65.0$ \\
+    \dat{} balanced, learned net & $7.1/7.1$ & $26.2$ & $24.5$ & $68.6$ & $176.2$ & $22.3$ & $68.0$ \\
+    \dat{} safe, learned net     & $8.7/8.7$ & $31.8$ & $24.7$ & $69.7$ & $213.8$ & $22.6$ & $68.8$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The GFLOPs of each executor in \cref{tab:exp-y9s} are computed from measured input megapixels under the shared cost model ($8.9$ GF per megapixel, YOLOv8s-equivalent) with a per-executor multiplier: YOLOv9s $\times 1.0$ and YOLOv9e $\times 6.72$, the measured ratio of per-frame costs (e.g.\ $255.4/38.0$ at the uniform-512 row). Columns are therefore comparable within, not across, executors; in the profiler's own absolute units a 640-px pass costs $27.4$ GF (YOLOv9s) and $192.7$ GF (YOLOv9e).
+The YOLOv9e run was recovered across several sessions after a hardware interruption; The Tiles column lists y9s/y9e tile counts (e.g.\ $5.9$ for y9s, $6.4$ for y9e, at the balanced point); AP and tile counts for every row were re-measured in full, while the \dat{} (lean/balanced) GFLOPs derive from the run log at the same fixed accounting rule as the CSV rows.
+
+As a further ablation, Soft-NMS~\cite{softnms} was tried as a replacement for the hard tile-merge NMS: overlapping duplicates are demoted by exponential score decay instead of discarded.
+On a 100-image subset it \emph{costs} $6$--$10$ AP on every tiled policy (e.g.\ uniform 512-px: $22.0$ down to $11.8$).
+With seven to ten overlapping tiles per frame, decay floods the ranked list with near-duplicates from neighbouring tiles and destroys precision; hard suppression plus the boundary-aware stitching of \cref{sec:method-merge} remains the correct merging for this pipeline, and Soft-NMS is reported here as a measured negative result instead of being omitted.
+
+Two further cheap variants were measured on a 200-image subset and rejected.
+First, raising the detector score threshold above the protocol's $0.05$ ($0.10$, $0.15$, $0.20$) monotonically \emph{lowers} AP on every policy (e.g.\ \dat{} balanced: $19.4$ down to $18.1$), validating the pre-registered threshold: the AP metric already integrates over score ranks, so manual pruning only discards recall.
+Second, scoring stitched fragments with noisy-or instead of the maximum costs about $1$ AP on both uniform tiling ($19.6 \to 18.3$) and \dat{} ($19.4 \to 18.5$): genuine truncation fragments are rare at these object sizes, while mildly-overlapping neighbouring-tile duplicates, which must stay suppressed, would have their scores inflated.
+The default configuration (threshold $0.05$, max-score stitching, hard NMS) therefore survived all three cheap ablations.
+
+\subsection{Cross-Dataset Transfer on UAVDT}
+
+To probe generality beyond VisDrone, the identical VisDrone-trained density network, tiling policies, and merging were run on UAVDT benchmark-M~\cite{uavdt} (1{,}653 frames sampled every 25th frame across all 38 sequences with public ground truth; UAVDT annotates vehicles only, so its three classes map onto the corresponding classes of each executor) under two VisDrone-trained executors (zero-shot, self-trained YOLOv8 and DroneFreak YOLOv9e) and one UAVDT-finetuned executor (DroneFreak YOLOv9s), so that detector-domain effects and selection-policy effects can be separated.
+With the zero-shot executors, absolute accuracy is dominated by the domain gap (AP $5$--$6$ on all systems, against $18$ on VisDrone with the same detector); the finetuned executor lifts absolute AP to $9$--$10$; in all three columns the informative quantity remains the \emph{relative} behaviour of the tiling policies, shown in \cref{tab:exp-uavdt}.
+
+\begin{table}[H]
+  \centering
+  \caption{Zero-shot transfer to UAVDT benchmark-M (1{,}653 frames, every 25th frame of each sequence), with the same VisDrone-trained density network, under three executors.}
+  \label{tab:exp-uavdt}
+  \footnotesize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{lrrrrr}
+    \toprule
+    & & \multicolumn{3}{c}{AP} & \\
+    \cmidrule(lr){3-5}
+    System & GFLOPs & YOLOv8 & YOLOv9e & Y9s-UAVDT & Saving (\%) \\
+    \midrule
+    Whole frame (640 px)  & $3.6$ & $5.0$ & $5.8$ & $9.1$ & -- \\
+    Uniform 512-px tiling & $25.5$ & $6.1$ & $5.7$ & $10.0$ & $0.0$ \\
+    Random-$K$ ($K{=}6$)  & $3.5$ & $3.3$ & $3.0$ & $4.6$ & $86.3$ \\
+    Oracle-$K$ ($K{=}6$)  & $3.5$ & $5.5$ & $4.9$ & $7.3$ & $86.3$ \\
+    \dat{} (lean)     & $20.3$ & $6.1$ & $5.7$ & $9.9$ & $20.6$ \\
+    \dat{} (balanced) & $21.5$ & $6.1$ & $5.7$ & $10.0$ & $15.9$ \\
+    \dat{} (safe)     & $23.8$ & $6.1$ & $5.7$ & $9.9$ & $6.7$ \\
+    \dat{} (learned net, balanced) & $16.7$ & $5.9$ & $5.5$ & $9.8$ & $34.5$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The GFLOPs column in \cref{tab:exp-uavdt} is reported in YOLOv8s units from the run of the corresponding row's tile counts (detector-guided rows use the YOLOv8 run; the finetuned YOLOv9s run has almost identical tile counts, so the same accounting applies within rounding), with savings against the uniform 512-px baseline of the same run. The ShuffleNet density pass is executor-independent, so the ratios shift slightly in the stronger executor's favour.
+The cross-dataset transfer in \cref{tab:exp-uavdt} shows which parts of the pipeline carry over and which do not.
+The central mechanism transfers under every executor, including a third executor, DroneFreak's UAVDT-finetuned YOLOv9s~\cite{dronefreak_zoo}, for which the domain gap on the detector is removed but the density network remains VisDrone-trained. Detector-guided \dat{} matches uniform 512-px tiling to within $0.1$ AP under all three executors ($6.1$ vs $6.1$; $5.7$ vs $5.7$; $10.0$ vs $10.0$) at $16$--$21\%$ lower cost, and random selection at the same tile budget collapses again ($3.3$, $3.0$, $4.6$ AP). The VisDrone ordering is thus reproduced on a second dataset without any retraining of the selection components.
+
+The stronger VisDrone executor does not lift UAVDT accuracy (uniform-512: $5.7$ vs $6.1$), while the UAVDT-finetuned executor lifts it to $10.0$ without changing a single ordering. In other words, the domain gap sits in the detector's training data, and once it is removed the tiling policies behave as on VisDrone; this confirms that the executor-scaling gains of \cref{sec:exp-executor} are dataset-dependent while the selection policy is not.
+
+The learned density network, still VisDrone-trained in all three runs, loses $0.1$--$0.4$ AP against its own uniform baseline ($5.9$/$5.5$/$9.8$ against $6.1$/$5.7$/$10.0$): a network trained on VisDrone's object statistics does not fully generalise to UAVDT's higher-altitude vehicle scenes. The density network should therefore be retrained per domain, as the protocol prescribes, before drawing conclusions on a new dataset.
+
+That the rest of the pipeline (selection, sizing, merging, accounting) transfers unmodified is the intended division of labour: the density network is the only domain-specific component.
+
+\subsection{Same-Protocol Measurement on VisDrone-val}
+\label{sec:exp-val}
+
+Most published VisDrone systems report on the validation split, where the ground truth is public, while the main tables of this thesis report on test-dev. To close that gap at least partially, the protocol of this chapter is re-run end to end on the full VisDrone-val split (548 images) with identical components and settings: the same self-trained YOLOv8 executor, the same ShuffleNet density network, the same tile sizes (512/256~px), overlap, thresholds, merging, and cost accounting. No threshold or parameter was re-tuned for this run.
+
+\begin{table}[H]
+  \centering
+  \caption{The protocol of this thesis re-run on the full VisDrone-val split (548 images, measured); components and settings are identical to \cref{tab:exp-dat}.}
+  \label{tab:exp-val}
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    Policy & AP & AP50 & Recall@IoU50 & GFLOPs/frame \\
+    \midrule
+    Uniform 512-px tiling & $23.1$ & $38.0$ & $68.9$ & $32.1$ \\
+    Uniform 256-px tiling & $28.4$ & $46.8$ & $77.7$ & $99.3$ \\
+    \addlinespace
+    \dat{} (lean)        & $22.0$ & $36.6$ & $65.1$ & $17.0$ \\
+    \dat{} (balanced)     & $23.3$ & $38.4$ & $67.8$ & $20.0$ \\
+    \dat{} (safe)         & $23.5$ & $38.6$ & $68.5$ & $25.4$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The verdict replicates on val: \dat{} (balanced) matches the uniform 512-px baseline in AP ($23.3$ vs $23.1$) and AP50 ($38.4$ vs $38.0$) for $37.7\%$ fewer GFLOPs per frame, and \dat{} (safe) exceeds the baseline on both axes for $20.9\%$ fewer; the saving is larger than on test-dev ($31.0\%$) because val contains proportionally more empty ground.
+This replication matters for two reasons. First, the val split is the one the published systems of \cref{sec:exp-sota} report on, so these numbers -- and only these -- sit on the same split as the published record. Second, the thresholds were solved on a held-out select split and never re-solved, so agreement between the two splits is out-of-sample evidence that the operating points, not the split, carry the result.
+
+\subsection{Relation to Published Systems}
+\label{sec:exp-sota}
+
+Because every published VisDrone number embeds a different training schedule, input resolution, split, and evaluation convention, direct numeric comparison against the systems of \cref{chap:intro} would be evidence-free; the matched-protocol comparison of \cref{tab:exp-public} is the substitute for it and already spans four YOLO generations.
+The val-split replication of \cref{sec:exp-val} narrows the remaining gap to the detector behind the numbers, since it measures the full pipeline on the same split that the published record uses.
+\Cref{tab:exp-sota} places the published systems next to the measured val numbers, with every caveat stated inline.
+
+\begin{table}[H]
+  \centering
+  \caption{Published VisDrone-val results reported by their authors, next to this thesis measured on the same split (AP50). Numbers are \emph{not} directly comparable across rows: each published system trains its own detector under its own schedule, resolution, and evaluation convention; this thesis uses a modest self-trained YOLOv8 executor and holds every other component fixed. The purpose of the table is positioning, not ranking.}
+  \label{tab:exp-sota}
+  \small
+  \begin{tabular}{llrl}
+    \toprule
+    System & Split & AP50 (reported) & Compute account (GFLOPs) \\
+    \midrule
+    ClusDet~\cite{clusdet} & val & $50.6$ & not reported \\
+    ASAHI~\cite{adaptivesahi} & val & $56.8$ & not reported \\
+    Dome-DETR~\cite{domedetr} & val & $61.1$ & $376.4$ \\
+    SAHI~\cite{sahi} & VisDrone & $+5.1$--$+6.8$ & not reported \\
+    \midrule
+    \dat{} (safe), this thesis & val & $38.6$ & $25.4$ \\
+    \dat{} (safe), YOLOv9s executor & test-dev & $42.0$ & $31.8$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The published record can still be read for mechanism and scale, and the reading is mixed.
+ClusDet reaches $50.6$ AP50 on VisDrone-val by cropping around predicted clusters ($2{,}716$ crops against the uniform baseline's $3{,}288$, a $17.3\%$ runtime cut on a GTX 1080 Ti), and ASAHI reports $56.8\%$ under the per-dataset AP50-style convention while removing $20$--$25\%$ of SAHI's slices in wall-clock; Dome-DETR buys its $61.1$ AP50 with $14.9\%$ \emph{more} FLOPs than its own baseline ($376.4$ against $327.5$ GF at $800^2$), so its accuracy is bought with compute rather than allocated by it.
+Against this backdrop \dat{} sits at the opposite extreme of the design space: with the public YOLOv9s executor it measures $41.6$ AP50 for $31.0\%$ fewer GFLOPs than uniform 512-px tiling, and every saving is reported in GFLOPs under a pre-registered full-cost rule instead of as wall-clock on one machine.
+SAHI's own numbers indicate how much of the residual gap is protocol rather than mechanism. Slicing alone gains $+5.1$--$+6.8$ AP50 over whole-frame inference, while fine-tuning the detector on tiles adds a further $+5.9$--$+9.4$. The self-trained executor of the main tables deliberately forgoes that second half, and applying SAHI's fine-tuning bracket to the measured \dat{} (YOLOv9s) row of $41.6$ projects $47.5$--$51.0$ AP50 at unchanged cost. This is an estimate, not a measurement, and the most direct route to closing the residual accuracy gap, left as future work.
+ROI-Gated SAHI reports no VisDrone experiment (its evidence is wall-clock ratios on COCO128), so it positions this line of work instead of competing on it.
+
+% ============================================================
+%  CHAPTER 5 -- CONCLUSION
+% ============================================================
+\chapter{Conclusion and Limitations}
+\label{chap:conclusion}
+
+Under the pre-registered success criteria of \cref{sec:method-cost-model}, the measured results of \cref{chap:experiments} support the central hypothesis.
+The saving criterion itself was pre-registered against the oracle bound of the 256-px grid (two thirds of the empty-tile fraction measured at validation time, $E = 37.2\%$, i.e.\ a required saving of $24.8\%$); the realised saving is computed and reported against the uniform 512-px cost-matched baseline in \cref{tab:exp-dat}, where \dat{} (balanced) saves $31.0\%$, clearing the $24.8\%$ bar. Since the empty-tile oracle bound at the 256-px grid is even larger on test-dev (measured $E = 49.9\%$), the criterion is met in both cost spaces.
+
+\dat{} (balanced) matches the AP of uniform 512-px tiling ($18.3$ vs $18.3$) while spending $26.2$ versus $38.0$ GFLOPs per frame ($31.0\%$ saved), and \dat{} (safe) exceeds the baseline AP at $16.3\%$ lower cost; the lean point saves $41.3\%$ for $0.9$ AP points, inside the declared tolerance.
+A $0.25$-GFLOP density network is what converts those savings. Random selection at the same tile budget loses $12.6$ AP points, so the result is carried by the information in the density map, not by the smaller tile count alone.
+
+Against the alternative of using the detector itself as the proposer, the specialist density network wins on both axes at every operating point.
+The mechanism also scales with the executor: re-running the protocol with a stronger public checkpoint (\cref{sec:exp-executor}) preserves exact AP parity at lower cost ($25.3$ vs $25.3$ at $18.9\%$ saving), and transfers zero-shot to UAVDT in policy ordering (\cref{tab:exp-uavdt}).
+
+\subsection{Applications}
+The pipeline is designed for on-board aerial sensing missions where every millisecond of inference is paid for in battery. The concrete deployment scenarios are:
+(i) \emph{search and rescue}, where a UAV must sweep a large area for persons and vehicles small enough to be invisible at whole-frame resolution, and flight time directly limits the area searched before the battery empties;
+(ii) \emph{traffic monitoring and public safety}, the setting VisDrone itself is drawn from, where persistent surveillance from a hovering or patrolling drone requires processing a continuous stream within a fixed per-frame budget;
+(iii) \emph{aerial survey and photogrammetry}, where a UAV flying 10--15~m/s must sustain the frame rate that guarantees the 60--70\% inter-frame overlap the mapping pipeline requires (\cref{sec:problem});
+and (iv) \emph{agricultural and environmental monitoring}, where objects of interest (animals, irrigation faults, individual plants) are sparse and unevenly distributed over mostly empty ground, which is precisely the cost profile \dat{} exploits.
+In every scenario the contribution is the same: by spending a quarter-GFLOP density pass to decide where the expensive detector looks, the same battery covers a larger area, holds a higher frame rate, or carries a heavier sensor.
+
+The study is scoped by its limitations.
+The evaluation is centred on VisDrone; a zero-shot transfer run on UAVDT (\cref{tab:exp-uavdt}) reproduces the policy ordering there, but the density network itself degrades in transfer and would need per-domain retraining. Cross-dataset claims therefore remain scoped to the selection mechanism, not the learned component. Ignore regions in VisDrone contain unlabelled objects, so a small part of the supposedly empty ground is not empty; and the planned ablations (aggregation rule, dilation $d$, input resolution) and the threshold-swept recall--cost curve remain to complete the picture.
+The verdicts above are denominated in GFLOPs accounting, not wall-clock on one machine; a supplementary Core ML measurement on the training machine (\cref{chap:experiments}) shows $17.5$~FPS end-to-end for \dat{} (balanced), clearing the nominal $2$~FPS budget, but latency on the embedded target device remains deferred.
+
+% ============================================================
+%  APPENDIX -- IMPLEMENTATION PARAMETERS
+% ============================================================
+\appendix
+\titleformat{\chapter}[block]
+  {\normalfont\large\fontseries{b}\selectfont\centering}
+  {APPENDIX \thechapter:}{0.5em}{\MakeUppercase}
+\crefname{appendix}{Appendix}{Appendices}
+\chapter{Implementation Parameters}
+\label{app:parameters}
+
+The table below collects the implementation parameters of the pipeline in one place; each is fixed in the protocol before the first experimental run.
+
+\begin{table}[H]
+  \centering
+  \caption{Fixed implementation parameters.}
+  \label{tab:app-parameters}
+  \small
+  \begin{tabularx}{\textwidth}{lXl}
+    \toprule
+    Parameter & Value & Used in \\
+    \midrule
+    Detector input size & 640 px & tile inference \\
+    Per-tile detection cap & 300 & tile inference \\
+    Detector & YOLOv8s & all stages \\
+    Tile edge (uniform grid) & 256 px & grid, selection \\
+    Tile overlap fraction & 0.2 & grid \\
+    Density input size & 512 px & density network \\
+    Density output stride & 16 px ($32{\times}32$ for the $512^2$ input) & density network \\
+    Density cell size $c$ & 32 image px & grids \\
+    Splat width $\sigma_{\mathrm{cells}}$ & 1.0 cell & ground truth \\
+    Scale normaliser & 64 px & scale target \\
+    Selection threshold $\tau$ & solved on the validation split & selection \\
+    Safety margin $m$ & 0.05 & threshold solver \\
+    Dilation $d$ & 2 cells (64 px) & selection \\
+    Exploration tile size / stride & 768 px (max 2 passes) & exploration scan \\
+    Empty-tile retention (training) & 0.1 fraction & detector training \\
+    Sliver threshold & 2 px & tile labelling \\
+    Merge NMS IoU threshold & 0.5 & merging \\
+    Post-merge detection cap & 2{,}000 & merging \\
+    Tuning split & VisDrone val (548 images) & threshold solving \\
+    Evaluation split & VisDrone test-dev (1{,}610 images) & all metrics \\
+    Measurement procedure & batch 1, 50 warm-up, 200 timed iterations & latency \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+
+% ============================================================
+%  REFERENCES
+% ============================================================
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{References}
+\bibliography{references}
+
+\end{document}

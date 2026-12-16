@@ -1,0 +1,550 @@
+% ============================================================
+%  CHAPTER 2 -- THEORETICAL BACKGROUND
+%  Required packages (already in or to add to main.tex preamble):
+%    \usepackage{booktabs}   % tables
+%    \usepackage{amsmath, amssymb}
+%    \usepackage{tikz}       % figures
+%    \usetikzlibrary{arrows.meta, positioning}
+%    \usepackage{todonotes}  % \todo markers for unresolved items
+%    \usepackage[noabbrev]{cleveref} % \cref (load after hyperref)
+% ============================================================
+
+\chapter{Theoretical Background}
+\label{ch:theory}
+
+\section{Object Detection}
+\label{sec:theory-detectors}
+
+\subsection{Task Definition and Output Contract}
+\label{sec:theory-task}
+
+Every detection consists of a bounding box, a class label, and a confidence score.
+The detector emits thousands of raw boxes; score filtering and non-maximum suppression reduce them to the final list.
+Whether a predicted box matches a ground-truth box of the same class is decided by intersection over union (IoU), the ratio of the intersection area to the union area of the two boxes, with a match declared above a fixed threshold (0.50 for AP50, 0.75 for AP75).
+Three box formats recur in practice: the xyxy format (top-left and bottom-right corners; torchvision), the xywh format (top-left corner plus width and height; COCO~\cite{coco}, VisDrone~\cite{visdrone}), and and the normalised cxcywh (centre and size divided by image size; YOLO); conversions between them are exact and performed before evaluation.
+
+\subsection{Detector Architectures}
+\label{sec:theory-families}
+
+Against the common output contract of \cref{sec:theory-task}, three architectural families serve as reference points in this study. They share a lineage rooted in R-CNN~\cite{rcnn}, which demonstrated that applying a convolutional classifier to candidate regions outperformed sliding-window detectors; Fast R-CNN~\cite{fastrcnn} subsequently moved the classifier onto a shared feature map, and Faster R-CNN~\cite{fasterrcnn} rendered the proposals themselves learnable. SSD~\cite{ssd} and the YOLO family~\cite{yolo} then collapsed the two stages into a single forward pass, with focal loss~\cite{retinanet} rendering dense one-stage prediction competitive in accuracy. More recently, DETR~\cite{detr} eliminated hand-designed components entirely in favour of queries and attention, a paradigm made real-time by RT-DETR~\cite{rtdetr}. Deep residual networks~\cite{resnet} underlie most of these backbones, as training very deep feature extractors is what produces robust representations.
+
+\begin{table}[H]
+  \centering
+  \caption{The three detector families used as reference points.}
+  \label{tab:theory-families}
+  \footnotesize
+  \begin{tabular}{llll}
+    \toprule
+    Family & Representative & Mechanism & Role here \\
+    \midrule
+    Two-stage  & Faster R-CNN~\cite{fasterrcnn} & proposals then classification & reference point \\
+    One-stage  & YOLO~\cite{yolo}      & single forward pass & primary detector \\
+    Query-based & DETR~\cite{detr}, RT-DETR~\cite{rtdetr} & queries + attention & reference point \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+A region proposal network scans the shared feature map for candidate regions, which a second network then classifies and refines; the cost of that second round scales with the number of proposals. This makes the two-stage design accurate but computationally expensive, since every proposal adds an additional round of computation~\cite{fasterrcnn}. In Faster R-CNN (\cref{fig:faster-rcnn}), the proposal network slides a small convolution over the feature map and, at each position, scores a set of pre-defined anchor shapes as object or not object and regresses a correction to each. The survivors become \emph{regions of interest}, from which fixed-size feature vectors are pooled, so the network never sees the raw pixels again, only the pooled features. The second stage then runs a classifier and box refiner on each pooled region. Performing this hundreds of times is what buys the accuracy, and what costs the time.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.62\textwidth]{images/Faster_R-CNN.png}
+  \caption{The Faster R-CNN architecture~\cite{fasterrcnn}.}
+  \label{fig:faster-rcnn}
+\end{figure}
+
+A region proposal network scans the shared feature map and generates candidate regions, which the second stage then classifies and refines; the cost of that second round scales with the number of proposals.
+
+A single-stage detector removes that second round: YOLO (\cref{fig:yolo}) predicts all boxes and class probabilities directly from the full image in one forward pass~\cite{yolo}, trading some accuracy for speed.
+It is the primary detector of this study because the cost of every detector pass multiplies by the number of tiles.
+In more detail, a single-stage detector treats detection as a dense regression problem: every cell of the feature pyramid outputs a class distribution and box offsets, without first proposing regions.
+Because objects of different sizes live at different pyramid levels, the network must learn to predict small objects from shallow cells and large objects from deep ones; this is why the choice of detection levels (P3, P4, P5, sometimes P2) decides the smallest object the network can see.
+The class imbalance problem (far more background cells than object cells) motivated focal loss~\cite{retinanet}, which down-weights easy negatives so the network learns from the rare positives.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{images/YOLO.png}
+  \caption{The YOLO architecture~\cite{yolo}.}
+  \label{fig:yolo}
+\end{figure}
+
+A single convolutional network predicts all bounding boxes and class probabilities directly from the full image in one pass, which is why this family suits the tiled setting studied here.
+
+A query-based detector takes a different route to removing hand-designed parts: DETR (\cref{fig:detr}) encodes the image features and lets a transformer decoder refine a fixed set of learned object queries by attention~\cite{detr,rtdetr}, replacing both proposals and NMS.
+Each query is a learned embedding that attends to image features and iteratively refines its own box and class prediction; because each ground-truth object is assigned to exactly one query by an optimal one-to-one (bipartite) matching during training, no two queries should predict the same object, and NMS becomes unnecessary at inference.
+It is included as a reference point, not as the primary detector, because its advantage at standard input sizes (RT-DETR reports 53.1 AP on COCO at real-time rates on a GPU~\cite{rtdetr}) was established at whole-image inputs and does not carry over unchanged to the tiled setting studied here.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{images/DETRs_architecture.png}
+  \caption[DETR: transformer encoder--decoder with object queries.]{The DETR architecture~\cite{detr}.}
+  \label{fig:detr}
+\end{figure}
+
+All three families were designed and tuned for the object-size distribution of COCO~\cite{coco}, where even objects classed as small, those under $32^2$ pixels by the COCO definition, are many times larger than a typical UAV object.
+This is why \dat{} does not modify the detector but modifies \emph{how input is fed to it}.
+Keeping the detector untouched preserves the claim that \dat{} is detector-agnostic: the same density network and selection policy work unchanged with YOLOv8s, Faster R-CNN, or RT-DETR, and every comparison against the uniform baseline shares the same detector.
+Feeding density predictions directly into the detector as an input channel or attention prior would require retraining it, couple the method to one architecture, and invalidate the controlled-comparison protocol; this possibility is recorded as future work (\cref{chap:intro}) and not pursued here.
+
+\subsection{The Detection Pipeline}
+\label{sec:theory-pipeline}
+
+Concretely, a modern one-stage detector turns an image into detections in four steps, each of which introduces a characteristic failure mode for small objects. \Cref{fig:detection-pipeline} illustrates the four stages of the pipeline together with the stage-wise bottleneck at which small objects lose spatial or semantic fidelity.
+
+The pipeline begins with \emph{preprocessing}: the input image, regardless of its native resolution, is resized to the fixed input dimensions expected by the network ($640\times640$ px for the YOLOv8 family)~\cite{yolov8}, typically via letterboxing: a $1360\times765$ frame is scaled down by a factor of $\approx2.125$ to $640\times360$ and padded to $640\times640$, preserving the aspect ratio at the cost of uninformative padding pixels. Pixel intensities are normalised to $[0,1]$ and colour channels are ordered to match the training configuration. However, this resizing introduces a severe downsampling bottleneck: because spatial area shrinks by more than $4.5\times$, any tiny object occupying only a few pixels in the native frame is reduced to sub-pixel or few-pixel noise before the network ever processes it~\cite{aitodv2,soda}.
+
+\emph{Feature extraction} follows: the backbone (a deep residual convolutional network~\cite{resnet}) applies sequential strided convolutions to produce feature maps at progressively lower spatial resolutions: strides $8$, $16$, and $32$ yield feature maps of $80\times80$, $40\times40$, and $20\times20$ cells, respectively~\cite{yolov8}. Each cell summarises a receptive field from the input image. Early layers maintain small receptive fields that preserve fine spatial detail, whereas deep layers capture high-level semantics over large receptive fields. A feature-pyramid neck (FPN/PAN~\cite{fpn}) merges these levels across scales so each detection head receives both spatial detail and semantic context. Consequently, even at the finest detection level (stride~8), a single grid cell covers an $8\times8$-pixel region; for objects smaller than the stride, surrounding background features dominate the receptive field and wash out the object's visual signature~\cite{aitodv2,soda}.
+
+The third stage, \emph{dense prediction}, operates at every grid cell across the three detection levels.
+The total number of candidate cells is $8{,}400$.
+
+At every one of them, a decoupled convolutional head outputs a class-score vector and bounding-box regression offsets~\cite{yolov8}.
+Each raw prediction is decoded into absolute image coordinates using the cell's grid centre, the level's stride, and the regressed boundary distances.
+Because predictions are emitted densely across all $8{,}400$ cells, a single object may be predicted by multiple adjacent cells.
+This creates an assignment bottleneck during training: IoU is hypersensitive to minor spatial perturbations on tiny boxes, where a $1$- to $2$-pixel offset causes a severe IoU drop, leading to positive-sample assignment failure and causing small-object predictions to be overwhelmed by the background class, as quantified in \cref{sec:theory-small}~\cite{aitodv2,nwd}.
+
+Finally, \emph{postprocessing} operates at inference: confidence thresholding first discards any prediction whose maximum class score falls below a cutoff, filtering out the vast majority of the $8{,}400$ candidate boxes. Non-maximum suppression (NMS) then resolves duplicates: remaining boxes are sorted by confidence, the highest-scoring box is retained, and any same-class box whose IoU with it exceeds a threshold (typically $0.45$--$0.65$) is suppressed. The surviving predictions form the final detection set (bounding box, class label, and confidence score), which is evaluated against ground truth via IoU matching (\cref{sec:theory-task}). However, when small objects are densely clustered, minor localisation jitter causes the predicted boxes of distinct adjacent instances to overlap significantly, resulting in valid detections suppressing one another during NMS~\cite{aitodv2,soda}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/Gemini_Generated_Image_u1ep3tu1ep3tu1ep.png}
+  \caption{One frame passing through the four stages of single-stage detection: input, feature extraction, dense prediction, and NMS.}
+  \label{fig:detection-pipeline}
+\end{figure}
+
+\Cref{fig:detection-pipeline} traces one frame through the pipeline: the raw input (panel~a) is progressively pixelated by the strided feature hierarchy (panel~b), each grid cell emits an object probability (panel~c), and thresholding plus NMS turn the surviving cell responses into the final detections (panel~d).
+
+\subsection{Internal Components of a Detector}
+\label{sec:theory-fpn}
+
+The backbone extracts features at progressively lower resolution.
+The \emph{stride} of a level is its cumulative downsampling factor: a stride-8 cell covers an $8 \times 8$ region of the input.
+Early layers see fine detail but little context; deep layers see context but have already averaged away anything smaller than their stride; this is why the layer at which detection happens decides the smallest detectable object.
+The feature pyramid network (FPN)~\cite{fpn} keeps several depths and detects at all of them; its motivation is the small-object case, improving COCO AP of a Faster R-CNN baseline by several points without extra input resolution~\cite{fpn}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{images/fpn_fig1.png}
+  \caption{Feature-pyramid variants, after~\cite{fpn}. Reproduced from Figure~1 of~\cite{fpn}.}
+  \label{fig:fpn}
+\end{figure}
+
+The four panels show the progression from (a) building a feature pyramid from an image pyramid (prohibitively expensive), through (b) reusing a ConvNet's own pyramidal hierarchy, to (c) the target of strong semantics at all levels, which (d) FPN's top-down pathway with lateral connections achieves.
+
+\begin{table}[H]
+  \centering
+  \caption{Feature-pyramid levels at a 640-px input.}
+  \label{tab:theory-fpn}
+  \begin{tabular}{lrrrl}
+    \toprule
+    Level & Stride & Grid & Cells & Smallest representable object \\
+    \midrule
+    P2 & 4  & $160\times160$ & 25{,}600 & $\sim$8 px \\
+    P3 & 8 & $80\times80$ & 6{,}400 & $\sim$16 px \\
+    P4 & 16 & $40\times40$ & 1{,}600 & $\sim$32 px \\
+    P5 & 32 & $20\times20$ & 400 & $\sim$64 px \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+YOLOv8 detects at P3--P5: 8{,}400 cells at a 640-px input.
+Adding P2 raises the count to roughly 34{,}000, a fourfold increase.
+P2 is expensive and is what objects of 10--20 px need, which is why much of the literature adds it, and why that literature moves in the opposite direction to this thesis, raising cost instead of reallocating it.
+
+Prediction heads differ further in whether they regress from a reference box.
+An \emph{anchor} is such a reference box placed at every cell; the network regresses offsets from it, and the head need only learn the correction to a shape someone chose in advance.
+Anchor-based heads (Faster R-CNN, SSD~\cite{ssd}) thus depend on the anchor set covering the true object shapes, a dependence that hurts exactly when object shapes are unusual, such as the elongated vehicles seen obliquely from a drone.
+YOLOv8 is anchor-free: each cell predicts the distances from the cell centre to the four box edges directly~\cite{yolov8}, so any box shape is reachable and no anchor tuning is required.
+Under the fixed protocol of this study, anchors are never tuned in favour of one side of a comparison; if they are adjusted at all, they are adjusted for every side and the adjustment is recorded.
+
+Within the YOLOv8 family, YOLOv8s is the accuracy/cost balance point adopted as the primary detector, and detector cost throughout this thesis is counted with a hook-based measure, normalised to 8.9 GFLOPs/MPx (${\sim}3.65$ GFLOPs per 640-px pass); the scale sequence runs $n < s < m < l < x$.
+Vendor-reported figures for the same model (e.g.\ 28.6 GFLOPs for YOLOv8s at 640~px) count multiply--accumulates rather than operations and are not comparable to the hook-count used here; all tables in this thesis use one convention.
+
+\subsection{Why Small Objects Are Hard}
+\label{sec:theory-small}
+
+To quantify the stage-wise bottlenecks introduced in \cref{sec:theory-pipeline}, three arithmetic mechanisms jointly penalise small objects, and each is tied to the components above.
+First, the backbone averages away detail before detection: an object smaller than the stride of its detection level (a 10-px object at P3's stride 8, \cref{tab:theory-fpn}) is represented by roughly one feature cell, leaving the head almost nothing to regress from.
+Second, IoU is harsh on small boxes.
+Consider a square ground-truth box of side $s$ pixels and its prediction of the same size, displaced by $d$ pixels: $s$ is the side length shared by both boxes (a proxy for object size, since the typical VisDrone object has $s \approx 23$~px), and $d$ is the localisation error, the spatial offset of the predicted box from the ground-truth box along the shifted axes.
+When the prediction is displaced along one axis only, the IoU follows analytically from its definition as
+\begin{equation}
+  \mathrm{IoU}_1 = \frac{s-d}{s+d},
+  \label{eq:theory-iou-one-axis}
+\end{equation}
+and when it is displaced along both axes (a diagonal shift), it is
+\begin{equation}
+  \mathrm{IoU}_2 = \frac{q}{2-q}, \qquad q = \left(\frac{s-d}{s}\right)^2,
+  \label{eq:theory-iou-both-axes}
+\end{equation}
+both valid for $0 \le d < s$, and identically zero once the displacement exhausts the overlap ($d \ge s$).
+On VisDrone, small sides dominate: the median $\sqrt{\text{area}}$ of the validation split is 22.8~px ($n = 38{,}759$), so \cref{fig:iou-vs-offset} plots the curves at representative sizes spanning the small-object range of that distribution ($s \in \{10, 18, 29, 63\}$~px, with 10 near the 10th percentile and 63 near the 95th). A 3-px misalignment on the 18-px box already drops $\mathrm{IoU}_2$ to 0.53, within a rounding error of the 0.5 matching threshold, and on the 10-px box to 0.33, far below it, whereas the same misalignment on the 63-px box costs almost nothing.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{images/iou_vs_offset.pdf}
+  \caption{IoU against box misalignment $d$ for square boxes of side $s$.}
+  \label{fig:iou-vs-offset}
+\end{figure}
+
+Each curve is computed analytically from the IoU definition (one axis: \cref{eq:theory-iou-one-axis}; both axes: \cref{eq:theory-iou-both-axes}); box sizes are representative sizes spanning the p10-to-p95 range of the VisDrone validation min-side distribution, solid lines shift one axis, dashed lines shift both axes, and horizontal dotted lines mark the AP50 and AP75 matching thresholds.
+At $s = 18$ (a representative small size), $d = 3$ (marked), IoU falls to 0.714 (one axis) and 0.532 (both axes); at $s = 63$ (95th percentile) the same 3-px offset costs almost nothing.
+Small boxes must therefore be localised far more precisely than large ones.
+
+Third, label assignment fails silently: when no prediction cell reaches the IoU threshold with a small ground-truth box, the object receives no positive sample and the training loss is nearly blind to its absence; this is the mechanism that motivated dedicated assignment measures such as NWD~\cite{aitodv2}, RFLA~\cite{rfla}, and SimD~\cite{sdla}.
+
+Beyond these intrinsic mechanisms, published work confirms the pattern at the system level: SAHI reports that slicing inference alone gains 5.1--6.8 AP and slicing plus fine-tuning on tiles gains 12.7--14.5 AP over whole-frame baselines~\cite{sahi}, ClusDet shows that cropping around object clusters improves aerial detection and cuts computation~\cite{clusdet}, and CBAM-style attention~\cite{cbam} improves feature focus at modest cost.
+These related efforts attack the problem from inside the detector (finer levels, better assignment, stronger attention), whereas density-guided tile selection attacks it from outside, at the input scale.
+
+These mechanisms are arithmetic, not implementation quirks: no detector redesign recovers pixels the backbone has already averaged away, which is why this thesis redirects the input scale instead of the architecture.
+
+% ------------------------------------------------------------
+\section{Tiling and Sliced Inference}
+\label{sec:theory-tiling}
+
+\subsection{Why Tiles Help}
+\label{sec:theory-magnification}
+
+Tiled inference is the practice of dividing a large image into smaller sub-images (tiles), running the detector on each tile independently, transforming all per-tile detections back into whole-image coordinates, and merging them into a single result.
+It is a wrapper around the detector, not a modification of it: the network, its weights, and its expected input size stay unchanged, and any detector can be swapped underneath.
+The premise is simple (a small object occupying few pixels in the full frame occupies proportionally more pixels inside a small tile), but the practice raises design questions at every stage: how tiles are cut, how boundary objects are protected, how duplicate detections are reconciled, and which tiles are worth processing at all.
+
+The core argument is one line of arithmetic.
+When a tile of size $t$ is resized to the detector's input size $s$, every linear dimension is scaled by $s/t$, so the size an object presents to the network is its original size multiplied by that factor.
+A 22.8-px median object in a 256-px tile fed to a 640-px input arrives at $22.8 \times 640/256 \approx 57$~px, the size at which detectors are competent, per \cref{sec:theory-small}.
+Cutting the tile size in half doubles the presented size; no architectural change achieves this.
+This scaling relation is the anchor of this thesis: every later design choice (tile size selection, tile-size candidates, and the cost model) traces back to it, because tile size simultaneously sets the effective resolution gain and the number of detector passes per frame.
+\Cref{fig:magnification-a,fig:magnification-bc,fig:magnification-d} make this arithmetic concrete on a real VisDrone frame containing a 22.8-px target (the validation-set median).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{images/fig2_7a.pdf}
+  \caption{A 22.8-px target in a native VisDrone frame, with the 256-px crop window dashed.}
+  \label{fig:magnification-a}
+\end{figure}
+
+The pilot measurement frames this arithmetic in a real observation: a 1360$\times$765 VisDrone frame containing one annotated target of 22.8~px, the validation-set median.
+The frame is reproduced at native resolution, with the target marked and the 256-px crop window that the following figures will extract drawn dashed around it.
+This is the common situation for aerial imagery: the frame is large, the objects of interest are tiny fractions of it, and any whole-frame detector must compress the former to see the latter.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[t]{0.43\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/fig2_7b.pdf}
+    \caption{}
+    \label{fig:magnification-b}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[t]{0.43\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/fig2_7c.pdf}
+    \caption{}
+    \label{fig:magnification-c}
+  \end{subfigure}
+  \caption{The same target at the network input: (a)~whole-frame and (b)~tiled inference.}
+  \label{fig:magnification-bc}
+\end{figure}
+
+In whole-frame inference, letterbox resizing scales the entire frame by 0.471 to fit a 640-px input, shrinking the 22.8-px target to 10.7~px; against the stride-8 feature grid this is roughly 1.3 cells, and the zoomed inset shows how little structure remains for the regression head to work with.
+
+Under tiled inference, the 256-px crop window of \cref{fig:magnification-a} is upscaled by a factor of 2.5 to the same 640-px input, so the identical target arrives at 57.0~px, about 7.1 cells on the very same grid, restoring the detail that whole-frame inference destroyed.
+Both panels share the grid scale so that this before-and-after comparison is direct.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{images/fig2_7d.pdf}
+  \caption{Object size at the network input by tile edge, following $o' = o \cdot s/t$ with $s = 640$~px and the 22.8-px median object.}
+  \label{fig:magnification-d}
+\end{figure}
+
+Sweeping the tile edge across the candidate sizes used in this thesis, the presented object size grows from 10.7~px (whole frame) through 28.5~px (512-px tiles) and 57.0~px (256-px tiles) to 114.0~px (128-px tiles): each halving of the tile edge doubles the presented size.
+The dashed line marks the 32-px scale at which detectors are considered competent, and it is crossed between the 512-px and 256-px configurations; this crossing is the quantitative reason 256-px tiles anchor the experimental design of \cref{chap:methodology}, though the growing tile count that smaller tiles incur is the cost this thesis must manage.
+
+\subsection{Slicing-Aided Hyper Inference}
+\label{sec:theory-sahi}
+
+The reference implementation of tiled inference is SAHI~\cite{sahi}.
+Tiles are cut on a uniform grid over the full image with a fixed overlap fraction between adjacent tiles.
+The overlap exists so that an object straddling a tile boundary gets a second chance: if it is cut in half at one tile edge, the neighbouring tile, shifted by the overlap, contains it fully.
+Predictions from all tiles are mapped back to image coordinates and merged.
+Sliver filtering discards boxes clipped to a few pixels by tile boundaries before they can be treated as objects.
+SAHI reports that sliced inference alone gains 5.1--6.8 AP over whole-frame baselines, and slicing combined with fine-tuning on tiles gains 12.7--14.5 AP~\cite{sahi}.
+These published gains motivate the tiled setting of this study; they are context, not a baseline: the comparison of this thesis is against a uniform-tiling implementation under a fixed protocol (\cref{sec:theory-small}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{images/SAHI.png}
+  \caption{The SAHI pipeline~\cite{sahi}.}
+  \label{fig:sahi}
+\end{figure}
+
+The slicing-aided hyper inference loop is as shown: the image is cut into overlapping tiles, each tile is processed by the detector, and per-tile detections are mapped back to image coordinates and merged.
+The overlap band is essential because it guarantees that an object straddling a tile boundary will appear fully intact in at least one neighbour, giving it a second chance at detection.
+
+\subsection{Failure Modes of Tiled Inference}
+\label{sec:theory-failures}
+
+Tiling introduces failure modes absent from whole-image inference.
+The benign one is duplication: an object lying inside an overlap band is detected by two tiles, producing two boxes.
+Non-maximum suppression resolves this in the merge step, because the duplicate boxes coincide closely in image coordinates and the higher-scoring one survives.
+The serious one is fragmentation at borders: an object cut by a tile boundary may be detected as two partial boxes, one per tile, that each match the object poorly.
+Unlike duplicates, fragments do not coincide, so NMS keeps both, and evaluation scores neither as a correct detection.
+This is why the overlap fraction and the sliver filter exist, and why the merge stage is reported separately in the experimental protocol, so that merge losses are visible rather than absorbed into a single AP figure.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{images/merging_schema.pdf}
+  \caption{The two failure modes at tile seams, and boundary-aware merging.}
+  \label{fig:merging-failures}
+\end{figure}
+
+The left panel shows raw per-tile detections: one vehicle split into two fragments (near-zero mutual IoU) and one small object detected twice inside the overlap band.
+The middle panel applies standard NMS: the duplicate collapses to a single box, but the fragments remain separate and neither matches the ground truth, costing one true positive and adding two false positives.
+The right panel shows boundary-aware stitching: fragments across the seam are merged before NMS, restoring a single coherent box whose IoU with the ground truth is 1.00.
+
+\subsection{Adaptive Tiling Prior Work}
+\label{sec:theory-adaptive}
+
+A uniform grid processes every tile equally, but objects in aerial imagery are unevenly distributed, and a line of work adapts the tiling to the image content.
+A pilot measurement on VisDrone validation quantifies how unevenly: the fraction of empty tiles rises from 6.6\% at 512-px tiles to 37.2\% at 256-px tiles (20\% overlap, object-centre occupancy rule), and smaller tiles are what small objects require (\cref{sec:theory-magnification}), so the operating point that detects best is also the one that wastes most.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{images/empty_tiles_frame.png}
+  \caption[Empty tiles in a uniform grid on a VisDrone validation frame.]{Empty tiles in a uniform 256-px grid on a VisDrone validation frame.}
+  \label{fig:empty-tiles-frame}
+\end{figure}
+
+This frame is the common situation for aerial imagery, and it illustrates the computational consequence of a uniform grid on sparse views: most tiles contain no object centre at all.
+On this representative VisDrone frame, 10 of 28 tiles (35.7\%) are empty under the 20\% overlap, object-centre occupancy rule, illustrating why a density-guided selection policy is necessary to avoid wasting detector passes on background-only regions.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/empty_vs_tile_size.pdf}
+  \caption{Pilot measurements by tile size on VisDrone validation: (a)~empty-tile fraction and (b)~presented object size.}
+  \label{fig:empty-vs-tile-size}
+\end{figure}
+
+Panel~(a) plots the empty-tile fraction $E$ (a tile counts as empty when it contains no object centre): 66.6\% at 128, 49.3\% at 192, 37.2\% at 256, 18.1\% at 384, 6.6\% at 512, and 2.6\% at 640 pixels.
+Panel~(b) plots the median object (22.8~px) as presented to a 640-px network input: 10.7, 28.5, 57.0 and 114~px at whole frame, 512-, 256- and 128-px tiles.
+Smaller tiles magnify objects toward the detector's competent size while multiplying the waste captured in panel~(a).
+
+Several methods have taken up this idea along different lines. ClusDet, for instance, crops the image around predicted object clusters and runs detection only on those crops, improving accuracy and cutting computation at once~\cite{clusdet}. Dynamic Tiling proposes a model-agnostic, adaptive tiling strategy driven by the content of the inference image~\cite{dynamictiling}, whereas ASAHI extends slicing with content-adaptive slice selection and reports a 20--25\% reduction in inference time at comparable accuracy~\cite{adaptivesahi}. ROI-Gated SAHI takes a complementary route, gating slices by region of interest and skipping uninformative regions of high-resolution imagery~\cite{roigatesahi}. More recently, Dome-DETR manipulates features and queries by density for efficient tiny-object detection, reaching 39.0 AP on VisDrone-val with its large model~\cite{domedetr}. Across this line of work, the common thread is that the allocation of detection effort is made content-dependent, not uniform.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.65\textwidth]{images/domedetr_foreground.png}
+  \caption[Adaptive tiling motivation.]{Foreground occupancy of aerial frames. Reproduced from~\cite{domedetr}, CC BY 4.0.}
+  \label{fig:adaptive-tiling}
+\end{figure}
+Against this ladder, the method of this thesis, DAT, is distinguished by three commitments. The tile-selection decision is made by a learned density predictor that is trained explicitly for occupancy prediction and not repurposed from detection scores; all costs are accounted in full, including the density pass itself in every total; and the evaluation protocol is fixed before any experiment, with comparisons against a uniform-tiling baseline sharing the same detector and the same merge stage.
+
+% ------------------------------------------------------------
+
+\section{Datasets}
+\label{sec:theory-evaluation}
+
+\subsection{The VisDrone Dataset}
+\label{sec:theory-visdrone}
+
+VisDrone~\cite{visdrone} is the benchmark of this study (\cref{fig:visdrone}).
+Its images, taken from drones flying at altitudes ranging from tens of metres to a few hundred metres, contain people and vehicles at the pixel scales characteristic of UAV survey.
+The split structure and the roles assigned in this study are as follows.
+
+The training split trains both the detector and the density network.
+The validation split (548 images) is the tuning split: the selection threshold $\tau$ is solved on it, and no final number is reported on it.
+The test-dev split (1{,}610 images, public labels) is the evaluation-only split: it is disjoint from every tuning decision, and no threshold is tuned or model selected on it; tuning and evaluating on the same images would leak the evaluation into the decision.
+This separation is a hard rule of the protocol, not a convention.
+
+Annotations are stored one object per line as eight comma-separated plain-text fields: the bounding box (left, top, width, height) in pixels, the target class index among ten categories, two flag fields encoding occlusion and truncation, and the category score used by annotators.
+Lines with class index 0 and score 0 denote \emph{ignored regions}: areas in which objects are present but deliberately unlabelled (distant crowds, motion blur, partial visibility).
+Ignored regions matter twice in this study.
+Any object-sized prediction falling inside one is discarded rather than counted as a false positive, following the official protocol.
+Conversely, tiles that contain only ignored-region content count as empty towards the oracle bound, so the empty-tile fraction E is an upper bound on genuinely removable computation: a small part of the supposedly empty ground is not empty, and the oracle saving is correspondingly optimistic.
+
+The class distribution is heavily imbalanced: pedestrians and cars dominate, while classes such as awning-tricycle and bus are rare, so per-class behaviour differs widely under the single overall AP.
+The official evaluation additionally caps the number of detections per image (500) and per category (50 for most categories).
+
+This thesis does not use the official tool but a self-implemented evaluator, for two reasons.
+First, the cap interacts with tiled inference: a frame split into many tiles produces detections from every tile, so the per-image cap must be applied after merging, not per tile, and a 50-per-category cap can truncate dense frames outright; the evaluator instead keeps 1{,}500 detections per image per category (the AI-TOD convention), applied after merging and uniformly for every policy.
+Second, the evaluator computes size-stratified AP (\cref{sec:theory-metrics}) with the same code path for all methods, which the official tool does not expose.
+Two caps remain in the pipeline and are protocol-fixed: the detector's own per-tile cap of 300 (measured to exclude only 0.09\% of validation objects), and the post-merge 1{,}500 cap, which no frame in the data reaches.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/VisDrone2019_frames.png}
+  \caption{Example frames from the VisDrone validation split~\cite{visdrone}.}
+  \label{fig:visdrone}
+\end{figure}
+
+The frames show small, densely packed people and vehicles seen from drone altitudes.
+
+\subsection{AI-TOD-v2 and the Scope Caveat}
+\label{sec:theory-aitod}
+
+AI-TOD-v2~\cite{aitodv2} is the benchmark of the adjacent extreme: aerial imagery whose objects average 12.7 pixels, roughly half the size of VisDrone's median object, with 752,745 annotations (\cref{fig:aitodv2}).
+It motivates, by its sheer object scale, the label-assignment and evaluation difficulties discussed in \cref{sec:theory-small}.
+This study nonetheless evaluates only on VisDrone: the density network is trained and tuned on its imagery, and a single fixed protocol on one dataset supports stronger conclusions than a loose comparison across two.
+The size-stratified reporting bins are, however, taken from the AI-TOD-v2 definition, so results remain legible against that literature.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{images/AI-TOD-v2.png}
+  \caption{Example frames from AI-TOD-v2~\cite{aitodv2}.}
+  \label{fig:aitodv2}
+\end{figure}
+
+The objects average 12.7 pixels, roughly half the size of VisDrone's median object.
+
+\subsection{TIDE: Error Decomposition}
+\label{sec:theory-tide}
+
+Aggregate AP states that something was lost; it does not say where.
+The TIDE toolbox~\cite{tide} decomposes detection error into types: localisation (correct class, poorly located box), classification (well-located box, wrong class), both, duplicate (a second detection of an already-matched object), background (false positives with no ground-truth match), and missed (false negatives).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/tide_errors.png}
+  \caption{TIDE error-type definitions. Reproduced from Figure~1 of~\cite{tide}.}
+  \label{fig:tide-errors}
+\end{figure}
+
+The six error types are classification (Cls), localisation (Loc), both, duplicate (Dupe), background (Bkgd), and missed (Missed).
+
+Because TIDE classifies error types, not pipeline stages, its output is complemented by a separate stage-wise recall accounting in this study: selection coverage (objects whose centre falls in selected tiles), detector misses on selected tiles, and merge losses at tile seams, so that the stages sum to the total shortfall within 5\%.
+
+\subsection{Protocol Design: Criteria Fixed in Advance}
+\label{sec:theory-protocol}
+
+The recurring risk in adaptive-method evaluation is that the method is tuned against its own metric until it wins.
+The protocol therefore fixes every decision before the first experimental run: the success criteria, the tuning and evaluation splits, the baseline definition, and the cost accounting rule.
+Two calibration anchors are built in to make selection quality interpretable in isolation from detection quality.
+\emph{Oracle-K} selects the K truly best tiles per frame using ground truth: it is the upper bound that no learned selector can exceed, and it measures how much of the task is solvable at all.
+\emph{Random-K} selects K tiles uniformly at random: it is the floor, and it estimates what blind selection loses.
+
+A learned selector that fails to separate from random-K has learned nothing about occupancy; a selector that approaches oracle-K has learned the task.
+Reporting both alongside the learned method calibrates the result without requiring the learned method to beat them on any single metric.
+
+% ------------------------------------------------------------
+
+\section{Optimisation and Cost Accounting}
+\label{sec:theory-cost}
+
+\subsection{Threshold Selection as Constrained Optimisation}
+\label{sec:theory-threshold}
+
+Selecting tiles is not a heuristic but a constrained optimisation problem: minimise the number of detector passes subject to coverage constraints.
+In its simplest form: choose the selection threshold $\tau$ (and hence the tile set) so as to minimise the number of selected tiles, subject to the fraction of ground-truth objects covered by selected tiles remaining above a required level.
+Solved offline on a tuning split with ground truth available, this becomes a one-dimensional search over $\tau$: for each candidate threshold, compute selected-tile count and coverage, then pick the threshold that meets the coverage constraint at minimum cost.
+Two clarifications keep the resulting numbers interpretable.
+First, the \emph{oracle bound} is the saving computed with ground-truth tile occupancy, the best any selector could do with perfect knowledge.
+It is a bound instead of an achieved result: a learned selector operates from images instead of annotations, and will realise strictly less.
+
+Second, \emph{lossless skipping} does not mean zero risk: skipping a tile that contains an unlabelled object (inside an ignored region) loses nothing measurable by the metric, while skipping a tile with a labelled object does.
+Coverage constraints are therefore expressed against annotated objects, and the residual risk is reported instead of hidden.
+
+\subsection{Cost Accounting in GFLOPs}
+\label{sec:theory-cost-accounting}
+
+All costs are counted in giga-floating-point operations (GFLOPs), under a full-cost accounting rule: every cost that a method incurs is included in its total.
+For tiled detection, the detector cost per frame is the cost of a single detector pass multiplied by the number of tiles the detector actually processes, $K$:
+\begin{equation}
+  C_{\mathrm{frame}} = C_{\mathrm{det}} \cdot K + C_{\mathrm{dens}},
+  \label{eq:theory-cost}
+\end{equation}
+where $C_{\mathrm{dens}}$ is the cost of the density pass (zero for methods without one, but added in full for methods with one).
+A method that reduces $K$ at the price of a density network is profitable only while $C_{\mathrm{dens}}$ stays well below $C_{\mathrm{det}}$ times the number of tiles skipped.
+The reporting form for this trade-off is the Pareto curve: for each selection threshold, plot occupied-tile recall (coverage) against total cost per frame, tracing the frontier the method can reach.
+A single point on the curve is a configuration; the curve is the method.
+
+\begin{table}[H]
+  \centering
+  \caption{Terms in the frame-cost equation (\cref{eq:theory-cost}).}
+  \label{tab:theory-cost-terms}
+  \footnotesize
+  \begin{tabular}{lp{9.8cm}}
+    \toprule
+    Symbol & Meaning \\
+    \midrule
+    $C_{\mathrm{frame}}$ & total cost per frame (GFLOPs) \\
+    $C_{\mathrm{det}}$   & cost of one detector forward pass (GFLOPs) \\
+    $K$                  & number of tiles the detector actually processes \\
+    $C_{\mathrm{dens}}$  & cost of the density-network pass (GFLOPs; zero if absent) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Edge Hardware Context}
+\label{sec:theory-edge}
+
+The motivating platform is the Jetson Orin Nano class of embedded GPU, on which a whole-image YOLOv8s pass at 640 px is already a substantial fraction of the compute budget.
+As a device-calibration figure only, LAF-YOLOv10 reports 24.3 FPS on this class of hardware~\cite{lafcomposition}; it is used to fix the order of magnitude of attainable throughput, not as an accuracy reference; the same paper reports its method underperforming the untuned YOLOv10n baseline on their VisDrone experiment (24.0 versus 31.8 mAP@0.5), so its accuracy claims are not relied upon here.
+Device latency measurements are a stretch objective of this study; the primary cost metric remains GFLOPs per frame under \cref{eq:theory-cost}.
+
+% ------------------------------------------------------------
+
+\section{Evaluation Metrics}
+\label{sec:theory-metrics}
+
+\subsection{IoU, Precision, Recall}
+\label{sec:theory-pr}
+
+Intersection over union (IoU) is the ratio of the intersection area to the union area of a predicted box $B_p$ and a ground-truth box $B_g$:
+\begin{equation}
+  \mathrm{IoU}(B_p, B_g) = \frac{|B_p \cap B_g|}{|B_p \cup B_g|}
+  = \frac{|B_p \cap B_g|}{|B_p| + |B_g| - |B_p \cap B_g|}.
+  \label{eq:theory-iou}
+\end{equation}
+A detection matches a ground truth of the same class when IoU exceeds a threshold (0.50 for AP50, 0.75 for AP75).
+For small boxes IoU is harsh: a 3-px misalignment on a 15-px box yields $\mathrm{IoU} \approx 0.67$ on one axis and 0.47 on both axes, below the 0.5 threshold (\cref{sec:theory-small}).
+Given a set of detections above a score cutoff, with $\mathrm{TP}$ true positives, $\mathrm{FP}$ false positives, and $\mathrm{FN}$ false negatives, precision and recall are
+\begin{equation}
+  P = \frac{\mathrm{TP}}{\mathrm{TP} + \mathrm{FP}},
+  \qquad
+  R = \frac{\mathrm{TP}}{\mathrm{TP} + \mathrm{FN}},
+  \label{eq:theory-pr}
+\end{equation}
+where $\mathrm{TP} + \mathrm{FN}$ equals the number of ground-truth objects.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{images/iou_screenshot.png}
+  \caption[IoU between a ground-truth box and a prediction.]{IoU between a ground-truth box and a prediction.}
+  \label{fig:iou-schematic}
+\end{figure}
+
+The left part shows the intersection (hatched) over the union; beside it, three example pairs with IoU ${\approx}0.8$, $0.5$ and $0.2$ illustrate how quickly the ratio degrades as boxes drift apart.
+
+\subsection{Average Precision}
+\label{sec:theory-ap}
+
+\emph{Average precision} (AP) summarises the precision--recall curve as the area under it.
+Ranking detections by descending confidence score and sweeping the score cutoff traces a curve $p(r)$ of precision as a function of recall; AP is its interpolated integral, computed by the COCO protocol as the mean of the precision envelope $p_{\mathrm{env}}(r) = \max_{r' \ge r} p(r')$ over 101 equally spaced recall levels:
+\begin{equation}
+  \mathrm{AP} = \frac{1}{101} \sum_{i=0}^{100} p_{\mathrm{env}}\!\left(\frac{i}{100}\right).
+  \label{eq:theory-ap}
+\end{equation}
+AP averages over IoU thresholds from 0.50 to 0.95 in steps of 0.05; AP50 and AP75 are the values at the fixed thresholds 0.50 and 0.75.
+\emph{Average recall} (AR) is the analogous recall-based summary: the maximum recall attained at each of a fixed maximum number of detections per image (100 in the COCO protocol):
+\begin{equation}
+  \mathrm{AR} = \frac{1}{|\mathcal{R}|} \sum_{r \in \mathcal{R}} r,
+  \label{eq:theory-ar}
+\end{equation}
+where $\mathcal{R}$ is the set of recall values obtained at the permitted detection counts.
+Because AP punishes every unmatched ground truth equally regardless of object size, size-stratified AP over the AI-TOD-v2 bins is reported alongside overall AP (\cref{sec:theory-aitod}), so that a method's behaviour on the smallest bins is not hidden by the aggregate.
+
+\subsection{Selection Metrics}
+\label{sec:theory-selection-metrics}
+
+The density network is scored on its own task before any end-to-end claim.
+\emph{Occupied-tile recall} is the fraction of uniform-grid tiles containing at least one annotated object that the selector marks for detection:
+\begin{equation}
+  R_{\mathrm{occ}} = \frac{|\{T \in \mathcal{O} : T \text{ selected}\}|}{|\mathcal{O}|},
+  \label{eq:theory-occ}
+\end{equation}
+where $\mathcal{O}$ is the set of occupied tiles (those containing at least one annotated object).
+It is the quantity the selection policy optimises and the coverage term of the cost--recall trade-off.
+\emph{Density-network cost} in GFLOPs is reported with it, and oracle-K and random-K selection are reported as calibration anchors (\cref{sec:theory-protocol}).
+
+% ------------------------------------------------------------

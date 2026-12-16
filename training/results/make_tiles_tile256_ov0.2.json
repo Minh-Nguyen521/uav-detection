@@ -1,0 +1,70 @@
+{
+  "script": "make_tiles.py",
+  "args": {
+    "data_dir": "/Users/minh/Code/Project/NienLuan/ChuyenNganh/training/data",
+    "splits": [
+      "val"
+    ],
+    "tile": 256,
+    "overlap": 0.2,
+    "empty_keep_prob": 0.1,
+    "min_visible": 0.35,
+    "ignore_mode": "mask",
+    "out": "/tmp/tiles_selftest",
+    "seed": 0,
+    "limit": 5,
+    "jpeg_quality": 90,
+    "overwrite": false
+  },
+  "out": "/private/tmp/tiles_selftest",
+  "data_yaml": "/tmp/tiles_selftest/data.yaml",
+  "classes": {
+    "0": "pedestrian",
+    "1": "people",
+    "2": "bicycle",
+    "3": "car",
+    "4": "van",
+    "5": "truck",
+    "6": "tricycle",
+    "7": "awning-tricycle",
+    "8": "bus",
+    "9": "motor"
+  },
+  "splits": {
+    "val": {
+      "images": 5,
+      "objects_in": 480,
+      "ignore_regions_in": 13,
+      "ignore_regions_masked": 13,
+      "tiles_in_grid": 300,
+      "boxes_dropped_boundary": 158,
+      "tiles_skipped_empty": 148,
+      "tiles_written": 152,
+      "boxes_out": 872,
+      "tiles_empty_kept": 20,
+      "objects_never_kept": 0,
+      "tiles_mostly_masked": 3,
+      "tiles_dropped_ignore": 0,
+      "tiles_reused": 0,
+      "object_loss_fraction": 0.0,
+      "seconds": 0.21122970800024632,
+      "tiles_per_image": 60.0,
+      "empty_grid_fraction": 0.56,
+      "class_counts": {
+        "pedestrian": 128,
+        "people": 169,
+        "bicycle": 17,
+        "car": 184,
+        "van": 8,
+        "truck": 1,
+        "tricycle": 14,
+        "awning-tricycle": 42,
+        "motor": 309
+      }
+    }
+  },
+  "total_seconds": 0.21530554200035112,
+  "git_sha": "acd55fcfd572ebc03bb4aa4e23ac0572b5f1d357",
+  "git_dirty": true,
+  "python": "3.14.7"
+}

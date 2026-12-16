@@ -1,0 +1,347 @@
+{
+  "run": "density_resnet18_binary_in512_seed42",
+  "arch": "resnet18",
+  "objective": "binary",
+  "device": "mps",
+  "seed": 42,
+  "epochs": 20,
+  "batch_size": 8,
+  "lr": 0.001,
+  "spec": {
+    "input_size": 512,
+    "stride": 16,
+    "sigma_cells": 1.0,
+    "scale_norm": 64.0
+  },
+  "gflops": 15.259140096,
+  "params_m": 3.078081,
+  "detector_gflops": 28.6,
+  "tile": 256,
+  "overlap": 0.2,
+  "pretrained": true,
+  "smoke": false,
+  "eval": {
+    "images": 548,
+    "tiles_total": 14379,
+    "tiles_occupied": 9030,
+    "objects": 38759,
+    "empty_tile_fraction": 0.372000834550386,
+    "count_mae": 0.0,
+    "sweep": [
+      {
+        "threshold": 0.0,
+        "tile_skip_rate": 0.0,
+        "occupied_tile_recall": 1.0,
+        "object_recall": 1.0,
+        "tiles_selected": 14379
+      },
+      {
+        "threshold": 4.585888646602143e-08,
+        "tile_skip_rate": 0.0,
+        "occupied_tile_recall": 1.0,
+        "object_recall": 1.0,
+        "tiles_selected": 14379
+      },
+      {
+        "threshold": 0.0001740909356158226,
+        "tile_skip_rate": 0.02566242436887123,
+        "occupied_tile_recall": 0.9998892580287929,
+        "object_recall": 0.9999741995407518,
+        "tiles_selected": 14010
+      },
+      {
+        "threshold": 0.0004618688253685832,
+        "tile_skip_rate": 0.05132484873774257,
+        "occupied_tile_recall": 0.9996677740863787,
+        "object_recall": 0.9999225986222555,
+        "tiles_selected": 13641
+      },
+      {
+        "threshold": 0.001027021324262023,
+        "tile_skip_rate": 0.07691772724111556,
+        "occupied_tile_recall": 0.9996677740863787,
+        "object_recall": 0.9999225986222555,
+        "tiles_selected": 13273
+      },
+      {
+        "threshold": 0.0022045189204315334,
+        "tile_skip_rate": 0.10258015160998679,
+        "occupied_tile_recall": 0.9993355481727575,
+        "object_recall": 0.9999225986222555,
+        "tiles_selected": 12904
+      },
+      {
+        "threshold": 0.005160568592449028,
+        "tile_skip_rate": 0.12824257597885802,
+        "occupied_tile_recall": 0.9984496124031008,
+        "object_recall": 0.9998451972445109,
+        "tiles_selected": 12535
+      },
+      {
+        "threshold": 0.01254459097981453,
+        "tile_skip_rate": 0.15383545448223102,
+        "occupied_tile_recall": 0.997452934662237,
+        "object_recall": 0.9997935963260146,
+        "tiles_selected": 12167
+      },
+      {
+        "threshold": 0.03428381060560543,
+        "tile_skip_rate": 0.17949787885110235,
+        "occupied_tile_recall": 0.9957918050941307,
+        "object_recall": 0.9996129931112774,
+        "tiles_selected": 11798
+      },
+      {
+        "threshold": 0.10138822098573043,
+        "tile_skip_rate": 0.20516030321997358,
+        "occupied_tile_recall": 0.9925802879291251,
+        "object_recall": 0.9990711834670657,
+        "tiles_selected": 11429
+      },
+      {
+        "threshold": 0.2827925384044647,
+        "tile_skip_rate": 0.23075318172334658,
+        "occupied_tile_recall": 0.9859357696566999,
+        "object_recall": 0.9982713692303723,
+        "tiles_selected": 11061
+      },
+      {
+        "threshold": 0.682662467161814,
+        "tile_skip_rate": 0.2564156060922178,
+        "occupied_tile_recall": 0.9792912513842746,
+        "object_recall": 0.9975489563714234,
+        "tiles_selected": 10692
+      },
+      {
+        "threshold": 1.204603433609009,
+        "tile_skip_rate": 0.28207803046108904,
+        "occupied_tile_recall": 0.9714285714285714,
+        "object_recall": 0.9963879357052555,
+        "tiles_selected": 10323
+      },
+      {
+        "threshold": 1.9545366764068604,
+        "tile_skip_rate": 0.30767090896446203,
+        "occupied_tile_recall": 0.9621262458471761,
+        "object_recall": 0.994685105394876,
+        "tiles_selected": 9955
+      },
+      {
+        "threshold": 2.4671436150868726,
+        "tile_skip_rate": 0.33333333333333337,
+        "occupied_tile_recall": 0.9458471760797342,
+        "object_recall": 0.993059676462241,
+        "tiles_selected": 9586
+      },
+      {
+        "threshold": 3.0556221008300772,
+        "tile_skip_rate": 0.3589957577022046,
+        "occupied_tile_recall": 0.9243632336655593,
+        "object_recall": 0.9904796305374236,
+        "tiles_selected": 9217
+      },
+      {
+        "threshold": 3.6698975563049303,
+        "tile_skip_rate": 0.3845886362055776,
+        "occupied_tile_recall": 0.8985603543743078,
+        "object_recall": 0.9877963827756134,
+        "tiles_selected": 8849
+      },
+      {
+        "threshold": 4.1151234308878575,
+        "tile_skip_rate": 0.4102510605744488,
+        "occupied_tile_recall": 0.8691029900332226,
+        "object_recall": 0.9842359193993653,
+        "tiles_selected": 8480
+      },
+      {
+        "threshold": 4.877830505371094,
+        "tile_skip_rate": 0.43591348494332016,
+        "occupied_tile_recall": 0.8425249169435216,
+        "object_recall": 0.9807786578601099,
+        "tiles_selected": 8111
+      },
+      {
+        "threshold": 5.64663028717041,
+        "tile_skip_rate": 0.46150636344669305,
+        "occupied_tile_recall": 0.8153931339977851,
+        "object_recall": 0.9774761990763435,
+        "tiles_selected": 7743
+      },
+      {
+        "threshold": 6.540169556935628,
+        "tile_skip_rate": 0.4871687878155644,
+        "occupied_tile_recall": 0.783499446290144,
+        "object_recall": 0.9714388916122707,
+        "tiles_selected": 7374
+      },
+      {
+        "threshold": 7.485481739044186,
+        "tile_skip_rate": 0.5128312121844356,
+        "occupied_tile_recall": 0.7498338870431893,
+        "object_recall": 0.9649113754224825,
+        "tiles_selected": 7005
+      },
+      {
+        "threshold": 8.576800346374512,
+        "tile_skip_rate": 0.5384240906878086,
+        "occupied_tile_recall": 0.7149501661129568,
+        "object_recall": 0.9574034417812637,
+        "tiles_selected": 6637
+      },
+      {
+        "threshold": 9.608017921447754,
+        "tile_skip_rate": 0.5640865150566798,
+        "occupied_tile_recall": 0.6782945736434108,
+        "object_recall": 0.9484764828813953,
+        "tiles_selected": 6268
+      },
+      {
+        "threshold": 10.904769897460941,
+        "tile_skip_rate": 0.5897489394255512,
+        "occupied_tile_recall": 0.6410852713178294,
+        "object_recall": 0.9375370881601692,
+        "tiles_selected": 5899
+      },
+      {
+        "threshold": 12.242157936096191,
+        "tile_skip_rate": 0.6153418179289241,
+        "occupied_tile_recall": 0.6027685492801772,
+        "object_recall": 0.9263396888464615,
+        "tiles_selected": 5531
+      },
+      {
+        "threshold": 13.552389462788895,
+        "tile_skip_rate": 0.6410042422977954,
+        "occupied_tile_recall": 0.5636766334440753,
+        "object_recall": 0.91519389045125,
+        "tiles_selected": 5162
+      },
+      {
+        "threshold": 15.25999101003011,
+        "tile_skip_rate": 0.6666666666666667,
+        "occupied_tile_recall": 0.5250276854928018,
+        "object_recall": 0.9017260507237029,
+        "tiles_selected": 4793
+      },
+      {
+        "threshold": 17.042879104614258,
+        "tile_skip_rate": 0.6922595451700396,
+        "occupied_tile_recall": 0.4856035437430786,
+        "object_recall": 0.8870713898707397,
+        "tiles_selected": 4425
+      },
+      {
+        "threshold": 18.95902887980143,
+        "tile_skip_rate": 0.717921969538911,
+        "occupied_tile_recall": 0.44584717607973423,
+        "object_recall": 0.8667406279831781,
+        "tiles_selected": 4056
+      },
+      {
+        "threshold": 21.109512329101566,
+        "tile_skip_rate": 0.7435843939077822,
+        "occupied_tile_recall": 0.40609080841638984,
+        "object_recall": 0.8425655976676385,
+        "tiles_selected": 3687
+      },
+      {
+        "threshold": 23.531183242797837,
+        "tile_skip_rate": 0.7691772724111552,
+        "occupied_tile_recall": 0.3656699889258029,
+        "object_recall": 0.8148817048943471,
+        "tiles_selected": 3319
+      },
+      {
+        "threshold": 26.166890462239582,
+        "tile_skip_rate": 0.7948396967800264,
+        "occupied_tile_recall": 0.32502768549280175,
+        "object_recall": 0.7813669083309683,
+        "tiles_selected": 2950
+      },
+      {
+        "threshold": 29.031222025553376,
+        "tile_skip_rate": 0.8205021211488976,
+        "occupied_tile_recall": 0.28460686600221485,
+        "object_recall": 0.7460718800794655,
+        "tiles_selected": 2581
+      },
+      {
+        "threshold": 32.439613342285156,
+        "tile_skip_rate": 0.8460949996522706,
+        "occupied_tile_recall": 0.24429678848283498,
+        "object_recall": 0.700508269047189,
+        "tiles_selected": 2213
+      },
+      {
+        "threshold": 36.135304768880204,
+        "tile_skip_rate": 0.871757424021142,
+        "occupied_tile_recall": 0.20365448504983388,
+        "object_recall": 0.6455274903893289,
+        "tiles_selected": 1844
+      },
+      {
+        "threshold": 40.606132507324176,
+        "tile_skip_rate": 0.8974198483900132,
+        "occupied_tile_recall": 0.16301218161683279,
+        "object_recall": 0.574911633427075,
+        "tiles_selected": 1475
+      },
+      {
+        "threshold": 45.833518981933594,
+        "tile_skip_rate": 0.9230127268933862,
+        "occupied_tile_recall": 0.12225913621262459,
+        "object_recall": 0.49031192755231046,
+        "tiles_selected": 1107
+      },
+      {
+        "threshold": 52.44365056355794,
+        "tile_skip_rate": 0.9486751512622574,
+        "occupied_tile_recall": 0.08139534883720931,
+        "object_recall": 0.3835496271833639,
+        "tiles_selected": 738
+      },
+      {
+        "threshold": 62.1519622802735,
+        "tile_skip_rate": 0.9743375756311288,
+        "occupied_tile_recall": 0.040753045404208196,
+        "object_recall": 0.22446399545911916,
+        "tiles_selected": 369
+      },
+      {
+        "threshold": 127.7043685913086,
+        "tile_skip_rate": 0.9999304541345017,
+        "occupied_tile_recall": 0.00011074197120708749,
+        "object_recall": 0.0018060321473722233,
+        "tiles_selected": 1
+      },
+      {
+        "threshold": 127.70436959130859,
+        "tile_skip_rate": 1.0,
+        "occupied_tile_recall": 0.0,
+        "object_recall": 0.0,
+        "tiles_selected": 0
+      }
+    ]
+  },
+  "history": [],
+  "operating_point": {
+    "threshold": 3.0556221008300772,
+    "tile_skip_rate": 0.3589957577022046,
+    "occupied_tile_recall": 0.9243632336655593,
+    "object_recall": 0.9904796305374236,
+    "tiles_selected": 9217
+  },
+  "curve_csv": "/Users/minh/Code/Project/NienLuan/ChuyenNganh/training/results/density_resnet18_binary_in512_seed42_curve.csv",
+  "protocol": {
+    "path": "/Users/minh/Code/Project/NienLuan/ChuyenNganh/training/configs/protocol.yaml",
+    "sha256": "17b63b2adf3d5011",
+    "frozen": false
+  },
+  "total_seconds": 16.285359707660973,
+  "checkpoint": "checkpoints/density/density_resnet18_in512_seed42.pth",
+  "best_checkpoint": null,
+  "git_sha": "acd55fcfd572ebc03bb4aa4e23ac0572b5f1d357",
+  "git_dirty": true,
+  "python": "3.14.7"
+}

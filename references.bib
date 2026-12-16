@@ -1,0 +1,382 @@
+% ============================================================
+%  REFERENCES -- IEEE.bst format
+%  Specialised thesis: Small object detection in UAV imagery
+% ============================================================
+
+% ── Benchmarks and datasets ─────────────────────────────────
+
+@article{visdrone,
+  author  = {P. Zhu and L. Wen and X. Du and X. Bian and H. Fan
+             and Q. Hu and H. Ling},
+  title   = {Detection and Tracking Meet Drones Challenge},
+  journal = {IEEE Trans. Pattern Analysis and Machine Intelligence},
+  volume  = {44},
+  number  = {11},
+  pages   = {7380--7399},
+  year    = {2022}
+}
+
+@inproceedings{aitod,
+  author    = {J. Wang and W. Yang and H. Guo and R. Zhang and G.-S. Xia},
+  title     = {Tiny Object Detection in Aerial Images},
+  booktitle = {Proc. Int. Conf. Pattern Recognition (ICPR)},
+  pages     = {3791--3798},
+  year      = {2021}
+}
+
+@article{aitodv2,
+  author  = {C. Xu and J. Wang and W. Yang and H. Yu and L. Yu
+             and G.-S. Xia},
+  title   = {Detecting Tiny Objects in Aerial Images: A Normalized
+             {W}asserstein Distance and a New Benchmark},
+  journal = {ISPRS J. Photogrammetry and Remote Sensing},
+  volume  = {190},
+  pages   = {79--93},
+  year    = {2022}
+}
+
+ @article{soda,
+   author  = {G. Cheng and X. Yuan and X. Yao and K. Yan and Q. Zeng
+              and X. Xie and J. Han},
+   title   = {Towards Large-Scale Small Object Detection: Survey and
+              Benchmarks},
+   journal = {IEEE Trans. Pattern Analysis and Machine Intelligence},
+   volume  = {45},
+   number  = {11},
+   pages   = {13467--13488},
+   year    = {2023}
+ }
+
+@article{nwd,
+  author  = {J. Wang and C. Xu and W. Yang and L. Yu and S. Yu and
+             G.-S. Xia},
+  title   = {Normalized {W}asserstein Distance for Tiny Object Detection},
+  journal = {arXiv preprint arXiv:2110.13389},
+  year    = {2021}
+}
+
+
+@inproceedings{dota,
+  author    = {G.-S. Xia and X. Bai and J. Ding and Z. Zhu and S. Belongie
+               and J. Luo and M. Datcu and M. Pelillo and L. Zhang},
+  title     = {{DOTA}: A Large-Scale Dataset for Object Detection in Aerial
+               Images},
+  booktitle = {Proc. IEEE/CVF Conf. Computer Vision and Pattern
+               Recognition (CVPR)},
+  pages     = {3974--3983},
+  year      = {2018}
+}
+
+@inproceedings{coco,
+  author    = {T.-Y. Lin and M. Maire and S. Belongie and J. Hays
+               and P. Perona and D. Ramanan and P. Doll{\'a}r
+               and C. L. Zitnick},
+  title     = {{M}icrosoft {COCO}: Common Objects in Context},
+  booktitle = {Proc. European Conf. Computer Vision (ECCV)},
+  pages     = {740--755},
+  year      = {2014}
+}
+
+@article{plusnet,
+  author  = {S. Wang and Z. Chen and L. Cao and R. Ji},
+  title   = {Purifying, Labeling, and Utilizing: A High-Quality Pipeline
+             for Small Object Detection},
+  journal = {arXiv preprint arXiv:2504.20602},
+  year    = {2025}
+}
+
+% ── Detector architectures ──────────────────────────────────
+
+@inproceedings{yolo,
+  author    = {J. Redmon and S. Divvala and R. Girshick and A. Farhadi},
+  title     = {You Only Look Once: Unified, Real-Time Object Detection},
+  booktitle = {Proc. IEEE Conf. Computer Vision and Pattern
+               Recognition (CVPR)},
+  pages     = {779--788},
+  year      = {2016}
+}
+
+@article{yolov8,
+  author  = {D. Reis and J. Kupec and J. Hong and A. Daoudi},
+  title   = {Real-Time Flying Object Detection with {YOLOv8}},
+  journal = {arXiv preprint arXiv:2305.09972},
+  year    = {2023}
+}
+
+@inproceedings{rcnn,
+  author    = {R. Girshick and J. Donahue and T. Darrell and J. Malik},
+  title     = {Rich Feature Hierarchies for Accurate Object Detection and
+               Semantic Segmentation},
+  booktitle = {Proc. IEEE Conf. Computer Vision and Pattern Recognition
+               (CVPR)},
+  pages     = {580--587},
+  year      = {2014}
+}
+
+@inproceedings{fastrcnn,
+  author    = {R. Girshick},
+  title     = {Fast {R-CNN}},
+  booktitle = {Proc. IEEE Int. Conf. Computer Vision (ICCV)},
+  pages     = {1440--1448},
+  year      = {2015}
+}
+
+@inproceedings{ssd,
+  author    = {W. Liu and D. Anguelov and D. Erhan and C. Szegedy
+               and S. Reed and C.-Y. Fu and A. C. Berg},
+  title     = {{SSD}: Single Shot {MultiBox} Detector},
+  booktitle = {Proc. European Conf. Computer Vision (ECCV)},
+  pages     = {21--37},
+  year      = {2016}
+}
+
+@inproceedings{retinanet,
+  author    = {T.-Y. Lin and P. Goyal and R. Girshick and K. He
+               and P. Doll{\'a}r},
+  title     = {Focal Loss for Dense Object Detection},
+  booktitle = {Proc. IEEE Int. Conf. Computer Vision (ICCV)},
+  pages     = {2980--2988},
+  year      = {2017}
+}
+
+@inproceedings{resnet,
+  author    = {K. He and X. Zhang and S. Ren and J. Sun},
+  title     = {Deep Residual Learning for Image Recognition},
+  booktitle = {Proc. IEEE Conf. Computer Vision and Pattern Recognition
+               (CVPR)},
+  pages     = {770--778},
+  year      = {2016}
+}
+
+@inproceedings{fasterrcnn,
+  author    = {S. Ren and K. He and R. Girshick and J. Sun},
+  title     = {Faster {R-CNN}: Towards Real-Time Object Detection with
+               Region Proposal Networks},
+  booktitle = {Proc. Advances in Neural Information Processing Systems
+               (NeurIPS)},
+  pages     = {91--99},
+  year      = {2015}
+}
+
+@inproceedings{fpn,
+  author    = {T.-Y. Lin and P. Doll{\'a}r and R. Girshick and K. He
+               and B. Hariharan and S. Belongie},
+  title     = {Feature Pyramid Networks for Object Detection},
+  booktitle = {Proc. IEEE/CVF Conf. Computer Vision and Pattern
+               Recognition (CVPR)},
+  pages     = {2117--2125},
+  year      = {2017}
+}
+
+@inproceedings{detr,
+  author    = {N. Carion and F. Massa and G. Synnaeve and N. Usunier
+               and A. Kirillov and S. Zagoruyko},
+  title     = {End-to-End Object Detection with Transformers},
+  booktitle = {Proc. European Conf. Computer Vision (ECCV)},
+  pages     = {213--229},
+  year      = {2020}
+}
+
+@inproceedings{rtdetr,
+  author    = {Y. Zhao and W. Lv and S. Xu and J. Wei and G. Wang
+               and Q. Dang and Y. Liu and J. Chen},
+  title     = {{DETR}s Beat {YOLO}s on Real-Time Object Detection},
+  booktitle = {Proc. IEEE/CVF Conf. Computer Vision and Pattern
+               Recognition (CVPR)},
+  pages     = {16965--16974},
+  year      = {2024}
+}
+
+@inproceedings{cbam,
+  author    = {S. Woo and J. Park and J.-Y. Lee and I. S. Kweon},
+  title     = {{CBAM}: Convolutional Block Attention Module},
+  booktitle = {Proc. European Conf. Computer Vision (ECCV)},
+  pages     = {3--19},
+  year      = {2018}
+}
+
+% ── Label assignment for small objects ──────────────────────
+
+@inproceedings{rfla,
+  author    = {C. Xu and J. Wang and W. Yang and H. Yu and L. Yu
+               and G.-S. Xia},
+  title     = {{RFLA}: Gaussian Receptive Field Based Label Assignment
+               for Tiny Object Detection},
+  booktitle = {Proc. European Conf. Computer Vision (ECCV)},
+  pages     = {526--543},
+  year      = {2022}
+}
+
+@inproceedings{sdla,
+  author    = {S. Shi and Q. Fang and T. Zhao and X. Xu},
+  title     = {Similarity Distance-Based Label Assignment for Tiny Object
+               Detection},
+  booktitle = {Proc. IEEE/RSJ Int. Conf. Intelligent Robots and Systems
+               (IROS)},
+  year      = {2024}
+}
+
+@article{labelnoise,
+  author  = {H. Zhu and C. Xu and W. Yang and R. Zhang and Y. Zhang
+             and G.-S. Xia},
+  title   = {Robust Tiny Object Detection in Aerial Images amidst Label
+             Noise},
+  journal = {arXiv preprint arXiv:2401.08056},
+  year    = {2024}
+}
+
+@inproceedings{clusdet,
+  author    = {F. Yang and H. Fan and P. Chu and E. Blasch and H. Ling},
+  title     = {Clustered Object Detection in Aerial Images},
+  booktitle = {Proc. IEEE/CVF Int. Conf. Computer Vision (ICCV)},
+  pages     = {8311--8320},
+  year      = {2019}
+}
+
+@inproceedings{altitudetiling,
+  author    = {S. Ahmed and O. Pizarro},
+  title     = {Maritime Small Object Detection from {UAV}s using Deep Learning
+               with Altitude-Aware Dynamic Tiling},
+  booktitle = {Proc. OCEANS 2025 Brest},
+  year      = {2025}
+}
+
+% ── Inference tiling ────────────────────────────────────────
+
+@inproceedings{sahi,
+  author    = {F. C. Akyon and S. O. Altinuc and A. Temizel},
+  title     = {Slicing Aided Hyper Inference and Fine-Tuning for Small
+               Object Detection},
+  booktitle = {Proc. IEEE Int. Conf. Image Processing (ICIP)},
+  pages     = {966--970},
+  year      = {2022}
+}
+
+@article{dynamictiling,
+  author  = {S. T. Nguyen and T. Tulabandhula and D. Nguyen},
+  title   = {Dynamic Tiling: A Model-Agnostic, Adaptive, Scalable, and
+             Inference-Data-Centric Approach for Efficient and Accurate
+             Small Object Detection},
+  journal = {arXiv preprint arXiv:2309.11069},
+  year    = {2023}
+}
+
+@article{adaptivesahi,
+  author  = {F. Moretti and Y. Jin and G. Mario},
+  title   = {Adaptive Slicing-Assisted Hyper Inference for Enhanced Small
+             Object Detection in High-Resolution Imagery},
+  journal = {arXiv preprint arXiv:2604.19233},
+  year    = {2026}
+}
+
+@article{roigatesahi,
+  author  = {R. Riyadh and A. U. Khan and I. Gohar and M. Behzad},
+  title   = {{ROI}-Gated {SAHI}: Content-Adaptive Slicing-Based Inference
+             for Efficient Object Detection},
+  journal = {arXiv preprint arXiv:2608.23923},
+  year    = {2026}
+}
+
+@article{lafcomposition,
+  author  = {Q. Nayeem and F. Taranum and M. M. Uddin},
+  title   = {Small Object Detection in Drone Aerial Imagery with
+             {LAF}-{YOLO}v10},
+  journal = {arXiv preprint arXiv:2609.14560},
+  year    = {2026}
+}
+
+% ── Current state of the art on AI-TOD-v2 ───────────────────
+
+@inproceedings{domedetr,
+  author    = {Z. Hu and P. Wu and J. Chen and H. Zhu and Y. Wang
+               and Y. Peng and H. Li and X. Sun},
+  title     = {Dome-{DETR}: {DETR} with Density-Oriented Feature-Query
+               Manipulation for Efficient Tiny Object Detection},
+  booktitle = {Proc. 33rd ACM Int. Conf. Multimedia (ACM MM)},
+  pages     = {101--110},
+  year      = {2025}
+}
+
+@article{d3rdetr,
+  author  = {Z. Wen and Z. Yang and X. Bao and L. Zhang and X. Xiang
+             and W. Li and Y. Liu},
+  title   = {{D$^3$R-DETR}: {DETR} with Dual-Domain Density Refinement for
+             Tiny Object Detection in Aerial Images},
+  journal = {arXiv preprint arXiv:2601.02747},
+  year    = {2026}
+}
+
+% ── Evaluation and surveys ──────────────────────────────────
+
+@inproceedings{tide,
+  author    = {D. Bolya and S. Foley and J. Hays and J. Hoffman},
+  title     = {{TIDE}: A General Toolbox for Identifying Object Detection
+               Errors},
+  booktitle = {Proc. European Conf. Computer Vision (ECCV)},
+  pages     = {558--573},
+  year      = {2020}
+}
+
+@article{sodsurvey2025,
+  author  = {M. Nikouei and B. Baroutian and S. Nabavi and F. Taraghi
+             and A. Aghaei and A. Sajedi and M. E. Moghaddam},
+  title   = {Small Object Detection: A Comprehensive Survey on Challenges,
+             Techniques and Real-World Applications},
+  journal = {Intelligent Systems with Applications},
+  volume  = {27},
+  pages   = {200561},
+  year    = {2025}
+}
+
+% ── Edge deployment ─────────────────────────────────────────
+
+@article{lafyolo,
+  author  = {S. A. Farooqui and Z. A. K. Taha and M. M. Uddin
+             and S. Alam},
+  title   = {{LAF}-{YOLO}v10 with Partial Convolution Backbone,
+             Attention-Guided Feature Pyramid, Auxiliary {P2} Head, and
+             {W}ise-{IoU} Loss for Small Object Detection in Drone Aerial
+             Imagery},
+  journal = {arXiv preprint arXiv:2602.13378},
+  year    = {2026}
+}
+
+@article{yoloedge,
+  author  = {L. Rey and A. M. Bernardos and A. D. Dobrzycki
+             and D. Carrami{\~n}ana and L. Bergesio and J. A. Besada
+             and J. R. Casar},
+  title   = {A Performance Analysis of {Y}ou {O}nly {L}ook {O}nce Models
+             for Deployment on Constrained Computational Edge Devices in
+             Drone Applications},
+  journal = {Electronics},
+  volume  = {14},
+  number  = {3},
+  pages   = {638},
+  year    = {2025}
+}
+
+% ── Open vocabulary (future work) ───────────────────────────
+
+
+@inproceedings{uavdt,
+  author    = {Du, Dawei and Qi, Yuankai and Yu, Hongyang and Yang, Yifan and Duan, Kaiwen and Nie, Guorong and Zhang, Junfei and Huang, Xi and Zhang, Qinghua and Ling, Qiang and others},
+  title     = {{UAVDT}: A benchmark for detecting and tracking objects in the wild},
+  booktitle = {arXiv preprint arXiv:1808.05719},
+  year      = {2018}
+}
+
+@inproceedings{softnms,
+  author    = {Bodla, Navaneeth and Singh, Bharti and Chellappa, Rama and Davis, Larry S.},
+  title     = {Soft-{NMS} -- Improving Object Detection With One Line of Code},
+  booktitle = {Proceedings of the IEEE International Conference on Computer Vision (ICCV)},
+  year      = {2017}
+}
+
+@misc{dronefreak_zoo,
+  author       = {{DroneFreak}},
+  title        = {DetectionBench: Reproducible Object Detection Benchmarks for {UAV} Imagery ({VisDrone} and {UAVDT} Model Zoos)},
+  year         = {2026},
+  publisher    = {Hugging Face and GitHub},
+  howpublished = {\url{https://github.com/dronefreak/DetectionBench}},
+  note         = {Model zoos at \url{https://huggingface.co/dronefreak} (VisDrone and UAVDT detection checkpoints, Ultralytics format)}
+}

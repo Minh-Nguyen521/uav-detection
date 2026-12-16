@@ -1,0 +1,19 @@
+# Phụ thuộc cho phần huấn luyện.
+# Máy hiện tại đã có: torch, numpy, scipy, pillow, matplotlib.
+# Còn thiếu: pyyaml, torchvision (và tuỳ chọn pycocotools).
+
+pyyaml>=6.0            # đọc configs/protocol.yaml
+
+# torchvision phải khớp phiên bản với torch đang cài. Cài theo hướng dẫn ở
+# https://pytorch.org/get-started/locally/ thay vì ghim cứng ở đây, vì lệnh
+# cài khác nhau giữa CUDA, Apple Silicon và CPU.
+torchvision
+
+# Baseline tuần 1 (scripts/train_yolo.py). Chỉ cần trên máy có GPU —
+# scripts/make_tiles.py cố tình KHÔNG phụ thuộc gói này, để sinh tile được
+# trên máy không huấn luyện được.
+ultralytics>=8.2       # YOLOv8/v11: train + val
+
+# Tuỳ chọn: bộ đánh giá COCO tham chiếu. uavdet đã tự cài đặt AP nên không
+# bắt buộc, nhưng nên có để đối chiếu chéo kết quả.
+# pycocotools>=2.0.7
